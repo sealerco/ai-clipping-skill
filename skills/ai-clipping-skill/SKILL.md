@@ -240,6 +240,23 @@ A `--at` time without an offset is read in the job's time zone, and the output s
   campaign's own count decides; audience countries come from the app
   (`references/ledger-and-proof.md`).
 
+## Finding new footage from creators who said yes
+
+When the user clips creators who gave permission (a streamer who asked to be clipped, or offers a
+bounty), `discover.py` finds their new VODs instead of the user bringing a file
+(`references/discovery.md`). The creators file (`~/.ai-clipping/creators.json`) lists each one with
+the permission: who granted it, when, the proof, and when it ends. Nobody without one is polled.
+
+1. `python3 <skill>/scripts/discover.py --check`: who can be polled; fix or ask about the rest.
+2. `python3 <skill>/scripts/discover.py --poll`: new Twitch past broadcasts (needs
+   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`) and YouTube videos into the queue. A broadcast
+   still live or just ended waits.
+3. `python3 <skill>/scripts/discover.py --take <item> --into <campaign folder> --download`: checks
+   the permission again, saves the VOD there with yt-dlp and adds it to that campaign's
+   `footage.files`, `footage.dates` and `footage.sources`. Then go on from Step 3.
+
+When a creator withdraws, set `permission.revoked`: their queued VODs are blocked.
+
 ## Without WoopSocial
 
 Everything except posting works: the checklist, the clips, the checks, the plan page, a by-hand
@@ -276,7 +293,8 @@ as JSON) and the earnings.
   `--status`, `--posted-by-hand`, `--failed`, `--remember-accounts`, the submission sheet.
 - `scripts/ledger.py`: `--submitted`, `--proof`, `--earnings`, `--list`.
 - `scripts/upload_parts.py`: uploads a clip to a WoopSocial upload session.
+- `scripts/discover.py`: new VODs from creators with permission on file, queued for the pipeline.
 - `scripts/cliplib.py`: shared helpers and platform limits.
 - `references/`: campaign-file.md, job-file.md, clip-rubric.md, disclosure.md, platforms.md,
-  ledger-and-proof.md, woopsocial.md.
+  ledger-and-proof.md, woopsocial.md, discovery.md.
 - `examples/orbit-campaign/`: a made-up campaign on NASA footage with every file the skill makes.
