@@ -1,0 +1,8 @@
+[
+ {"campaignId": "example-1", "title": "Clip my Valorant streams (EXAMPLE listing, made up)", "brand": "Example Gamer",
+  "status": "active", "campaignType": "clipping", "category": "Gaming", "rewardPer1k": "$1.50", "rewardPer1kUsd": 1.5,
+  "totalBudgetUsd": 2000, "budgetRemainingUsd": 1250, "platforms": ["TikTok", "Instagram", "YouTube", "X"],
+  "campaignUrl": "https://contentrewards.com/c/campaigns/example-1", "scrapedAt": "2026-12-06T08:00:00Z"},
+ {"campaignId": "example-2", "title": "Product UGC (EXAMPLE listing, made up)", "brand": "Example Shop",
+  "campaignType": "ugc", "rewardPer1kUsd": 3, "platforms": ["TikTok"]}
+]

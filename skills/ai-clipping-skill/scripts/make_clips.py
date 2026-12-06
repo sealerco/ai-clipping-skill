@@ -56,7 +56,7 @@ import argparse, functools, json, os, re, shutil, subprocess, sys, tempfile
 sys.dont_write_bytecode = True   # nothing is ever written into the skill's own folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import campaign as campaign_mod  # noqa: E402
-from cliplib import die, guard, is_num, probe as probe_file, read_json, rel, sha256, user_home  # noqa: E402
+from cliplib import die, guard, is_num, unpaid, probe as probe_file, read_json, rel, sha256, user_home  # noqa: E402
 
 W, H = 1080, 1920
 # Text is centred on the frame, inside x 180-900 and y 290-1250: clear of the buttons on the right and the platform captions at the bottom.
@@ -770,9 +770,9 @@ def campaign_screen(spec, base):
     if not isinstance(c, dict):
         die(f"{path} must hold one JSON object with the campaign's rules")
     scr = c.get("on_screen") if isinstance(c.get("on_screen"), dict) else {}
-    own = c.get("own_content") is True
+    own = unpaid(c)
     for lv, f, m in info["issues"]:
-        if lv == "error" and f == "own_content":   # a paid campaign can never be cut without its disclosure
+        if lv == "error" and f in ("own_content", "ad_revenue"):   # a paid campaign can never be cut without its disclosure
             die(f"{path}: {m}")
         if lv == "error" and f == "footage.creator":   # no clip of a creator without a valid permission record
             die(f"{path}: {m}")

@@ -33,7 +33,7 @@ import argparse, hashlib, os, re, sys
 
 sys.dont_write_bytecode = True   # nothing is ever written into the skill's own folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cliplib import (place_name, DISCLOSURE_CONFLICT, ENGAGEMENT_BAIT, ENGAGEMENT_SOFT, LIMITS, LOCATION_TRICKS,  # noqa: E402
+from cliplib import (place_name, unpaid, DISCLOSURE_CONFLICT, ENGAGEMENT_BAIT, ENGAGEMENT_SOFT, LIMITS, LOCATION_TRICKS,  # noqa: E402
                      PLATFORMS, asks_for, die, find_phrases, guard, hashtags, hide_ad_hits, is_num, mentions, money,
                      parse_time, read_json, read_yourself, reading, rel, sound_spec, terms, threshold_views, valid_id, with_defaults,
                      write_text)
@@ -130,14 +130,24 @@ def check_campaign(c, path="campaign.json", base_dir="."):
 
     if not isinstance(c, dict):
         return [("error", "campaign", f"{path} must hold one JSON object with the campaign's rules")]
-    own = c.get("own_content") is True
+    own = unpaid(c)
     if c.get("example_demo") is not None and not example_demo(c):
         bad("example_demo", "only the skill's own made-up example uses this (id \"example-...\", brand \"Example ...\"). "
             "Take it out: a real campaign's clips carry a real disclosure")
     if c.get("own_content") is not None and not isinstance(c.get("own_content"), bool):
         bad("own_content", "true only when the creator posts their own content on their own accounts and nobody "
             "pays the poster; leave it out otherwise")
-    if own:
+    if c.get("ad_revenue") is not None and not isinstance(c.get("ad_revenue"), bool):
+        bad("ad_revenue", "true only for credited clips of other creators on your own accounts that earn only the "
+            "platform's own ad revenue; leave it out otherwise")
+    if c.get("ad_revenue") is True:
+        if c.get("own_content") is True:
+            bad("ad_revenue", "ad_revenue is for other creators' footage and own_content for your own: use one")
+        paid = paid_fields(c)
+        if paid:
+            bad("ad_revenue", "ad_revenue is for clips nobody pays you to post. This campaign has "
+                f"{', '.join(paid)}, so it is a paid campaign and every clip is disclosed. Take ad_revenue out")
+    if c.get("own_content") is True:
         paid = paid_fields(c)
         if paid:
             bad("own_content", "own_content is for your own content on your own accounts, with nobody paying per view. "
@@ -395,7 +405,8 @@ def window_text(c):
 def checklist(info):
     """The numbered checklist, as lines of Markdown."""
     c = info["campaign"]
-    own = c.get("own_content") is True
+    own = unpaid(c)
+    ownc = c.get("own_content") is True
     cur = c.get("currency", "USD")
     cap, scr = c.get("caption") or {}, c.get("on_screen") or {}
     ln, ft = c.get("length") or {}, c.get("footage") or {}
@@ -418,7 +429,8 @@ def checklist(info):
     if need:
         items.append("**Pays from:** " + ", ".join(need) + " views per clip; under that a clip earns nothing.")
     req = [f"starts with **{cap['disclosure']}**"] if cap.get("disclosure") else (
-        ["no paid disclosure (your own content on your own accounts)"] if own else [])
+        ["no paid disclosure (your own content on your own accounts)" if ownc else
+         "no paid disclosure (ad revenue only; nobody pays for these posts)"] if own else [])
     for k in ("hashtags", "mentions"):
         if cap.get(k):
             req.append(f"{k}: " + ", ".join(cap[k]))
@@ -433,7 +445,7 @@ def checklist(info):
         onscr.append(f"\"{scr['disclosure']}\" for the first {scr.get('disclosure_seconds') or 4:g} seconds, at the "
                      "top inside the app's safe area")
     elif own:
-        onscr.append("no paid disclosure (your own content)")
+        onscr.append("no paid disclosure (your own content)" if ownc else "no paid disclosure (ad revenue only)")
     if wm and wm.get("image"):
         onscr.append(f"the logo {wm['image']} {wm['position']} for the whole clip")
     elif wm:
@@ -455,7 +467,7 @@ def checklist(info):
     items.append(f"**Footage:** {foot}.")
     if info.get("rights"):
         items.append(perm_mod.rights_line(info["rights"]))
-    elif own:
+    elif ownc:
         items.append("**Rights:** your own content; no permission record needed.")
     aud = c.get("audience")
     items.append(f"**Audience:** at least {aud['min_share']:.0%} of viewers in {place_name(aud['geo'])}, or the whole clip can be "
@@ -485,6 +497,12 @@ def checklist(info):
                      f"{c.get('marketplace') or 'the marketplace'}; posts from other accounts are rejected.")
     items.append(f"**Overlap:** two accounts may share at most {c['max_overlap']:.0%} of a clip's footage; each "
                  "account gets its own edit.")
+    if c.get("ad_revenue") is True:
+        plats = ", ".join(LIMITS[p]["label"] for p in (c.get("platforms") or {}) if p in LIMITS)
+        drop = ("**Platforms and rates:**", "**Payout:**", "**Pays from:**", "**Time live:**", "**Submitting:**")
+        items = [f"**Platforms:** {plats or 'none given'}. Nobody pays per view: earnings, if any, come from each "
+                 "platform's own creator program once the account qualifies."] + [
+            i for i in items if not i.startswith(drop)]
     return items
 
 
@@ -492,7 +510,8 @@ def report(info, path):
     c = info["campaign"] if isinstance(info["campaign"], dict) else {}
     lines = [f"# Campaign checklist: {c.get('name', '(no name)')}", ""]
     lines.append(f"Campaign id `{c.get('id', '?')}`, " + ("your own content on your own accounts" if c.get("own_content")
-                 is True else f"brand {c.get('brand', '?')}, {c.get('marketplace') or 'marketplace not given'}")
+                 is True else "other creators' clips on your own accounts, for the platforms' ad revenue only"
+                 if c.get("ad_revenue") is True else f"brand {c.get('brand', '?')}, {c.get('marketplace') or 'marketplace not given'}")
                  + f". Brief dated {c.get('brief_date') or 'not given'}, checklist version `{info['version']}` (changes "
                  "when the campaign file or the brief changes).")
     lines.append("")

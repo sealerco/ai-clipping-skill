@@ -132,7 +132,9 @@ def grant_problems(g):
     if g.get("expires") is not None and _day(g.get("expires")) is None:
         out.append("an end day as YYYY-MM-DD (expires), or null")
     proof = g.get("proof")
-    if not credit_only and (not isinstance(proof, dict) or not _link(proof.get("link"))):
+    request_proof = (g.get("basis") == "campaign" and isinstance(proof, dict) and isinstance(proof.get("file"), str)
+                     and os.path.isfile(proof["file"]))   # a bounty request the creator sent, kept by bounties.py
+    if not credit_only and not request_proof and (not isinstance(proof, dict) or not _link(proof.get("link"))):
         out.append("a proof link (proof.link: the email, DM, campaign page or license, https://...)")
     sc = g.get("scope")
     if not isinstance(sc, dict):

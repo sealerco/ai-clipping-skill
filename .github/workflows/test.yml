@@ -34,6 +34,8 @@ jobs:
         run: python tests/check_media.py
       - name: Full pipeline (campaign, transcript, cut, checks, plan, requests, posted, status, ledger, proof, earnings, bad input)
         run: python tests/run_pipeline.py
+      - name: Discovery from saved Twitch and YouTube replies (permissions, queue, take)
+        run: python tests/discover_check.py
   whisper:
     strategy:
       fail-fast: false

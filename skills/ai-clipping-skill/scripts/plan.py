@@ -49,7 +49,7 @@ from campaign import example_demo  # noqa: E402
 
 DEMO_NOTE = ("EXAMPLE ONLY: a made-up demo campaign. The brand, the accounts and the links are invented, nothing "
              "here is a real ad, and NASA and the people in the footage endorse nothing.")
-from cliplib import (place_name, LIMITS, MB, account_key, clock, die, guard, iso, load_saved_accounts,  # noqa: E402
+from cliplib import (place_name, unpaid, LIMITS, MB, account_key, clock, die, guard, iso, load_saved_accounts,  # noqa: E402
                      load_zone, money, now_utc, parse_time, parse_user_time, payout, post_items, post_key, read_json,
                      rel, save_ledger, sha256, short_link, stamp, terms, threshold_views, unwrap_reply, user_home,
                      write_json, write_text)
@@ -67,7 +67,7 @@ def plural(n, word):
 
 
 def own(camp):
-    return camp.get("own_content") is True
+    return unpaid(camp)
 
 
 def your_brand(camp):
@@ -87,7 +87,7 @@ def settings_bits(r, camp):
             v = acc.get(k)
             bits.append(f"{w} {'on' if v else 'off'}" if isinstance(v, bool) else f"{w} NOT CHOSEN")
         bits.append("labelled \"Your brand\" (promotional content)" if your_brand(camp)
-                    else "no content disclosure label (your own content)" if own(camp)
+                    else "no content disclosure label (nobody pays for this post)" if own(camp)
                     else "labelled \"Paid partnership\" (branded content on)")
     if p == "INSTAGRAM":
         bits.append("Reel")
@@ -768,7 +768,7 @@ def remember_campaign(ledger, camp):
     """The campaign's terms go into the ledger, so --earnings works from any folder."""
     keep = ("id", "name", "brand", "marketplace", "currency", "platforms", "min_payout", "min_views", "cap_per_clip",
             "budget_total", "fee_pct", "window_days", "window_from", "days_live", "submit_within_minutes",
-            "engagement_min", "audience", "own_content")
+            "engagement_min", "audience", "own_content", "ad_revenue")
     ledger["campaigns"][camp.get("id")] = {k: camp.get(k) for k in keep if camp.get(k) is not None}
 
 
