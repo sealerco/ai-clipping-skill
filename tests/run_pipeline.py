@@ -1219,7 +1219,7 @@ def permission_tests(d):
             "https://www.tiktok.com/@example.one/video/999", cwd=f, now=T0, needle="aren't in the ledger")
     code, out = run("permissions.py", "--takedown", "some-streamer", "--from", "Sam Streamer", "--reason",
                     "wants every clip down", "--proof", "https://example.com/email", cwd=f, now=T0)
-    ok("2 post(s) to delete" in out and "1 submission(s)" in out and "revoked" in out, f"takedown summary:\n{out}")
+    ok("2 post(s) to delete" in out and "1 submission(s)" in out and "blocked for good" in out, f"takedown summary:\n{out}")
     pages = os.listdir(os.path.join(HOME[0], "takedowns"))
     ok(len(pages) == 1, f"one takedown page: {pages}")
     page = open(os.path.join(HOME[0], "takedowns", pages[0]), encoding="utf-8").read()
@@ -1228,8 +1228,8 @@ def permission_tests(d):
     led = rjson(HOME[0], "ledger.json")
     ok(led["posts"]["x1|example-tt-1"].get("takedown") and not led["posts"]["x2|example-tt-1"].get("takedown"),
        "the ledger marks their posts")
-    refused("campaign.py", "campaign.json", cwd=f, now="2026-11-16T15:00:00Z", needle="revoked by a takedown")
-    refused("check_clips.py", "clipjob.json", cwd=f, now="2026-11-16T15:00:00Z", needle="revoked by a takedown")
+    refused("campaign.py", "campaign.json", cwd=f, now="2026-11-16T15:00:00Z", needle="blocked for good")
+    refused("check_clips.py", "clipjob.json", cwd=f, now="2026-11-16T15:00:00Z", needle="blocked for good")
     code, out = run("permissions.py", "--list", cwd=f, now="2026-11-16T15:00:00Z")
     ok("BLOCKED" in out and "2 post(s) still up" in out, f"--list after the takedown:\n{out}")
     refused("permissions.py", "--removed", "https://www.tiktok.com/@example.one/video/123", cwd=f, needle="open takedown")
@@ -1240,12 +1240,15 @@ def permission_tests(d):
     ok("is done" in out, f"last removal closes it:\n{out}")
     led = rjson(HOME[0], "ledger.json")
     ok(led["posts"]["x1|example-ig-1"].get("removed_at"), "the ledger records the removal")
-    # agreeing again after the takedown: a new grant recorded later is valid
-    code, out = run("permissions.py", "--add", "some-streamer", *base[:-2], "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE",
-                    "--proof", "https://example.com/yes-again", cwd=f, now="2026-11-17T10:00:00Z")
-    ok("revoked by a takedown" in out, f"the new grant notes the takedown:\n{out}")
-    run("check_clips.py", "clipjob.json", cwd=f, now="2026-11-17T11:00:00Z")
-    # a takedown of one post keeps the permission
+    # a takedown blocks for good: no new grant of any kind, and their clips stay blocked
+    refused("permissions.py", "--add", "some-streamer", *base[:-2], "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE",
+            "--proof", "https://example.com/yes-again", cwd=f, now="2026-11-17T10:00:00Z", needle="blocked for good")
+    refused("permissions.py", "--add", "some-streamer", "--basis", "credit-only", "--platforms", "TIKTOK",
+            "--credit", "@somestreamer", "--link", "https://twitch.tv/somestreamer", cwd=f, now="2026-11-17T10:00:00Z",
+            needle="blocked for good")
+    refused("check_clips.py", "clipjob.json", cwd=f, now="2027-06-01T10:00:00Z", needle="blocked for good")
+    # a takedown of one post (--keep-permission) keeps the permission and blocks nothing
+    perms(grant())
     led = rjson(HOME[0], "ledger.json")
     led["posts"]["x3|example-tt-1"] = {"postId": "x3", "campaign": "test-campaign", "account": "TikTok", "platform": "TIKTOK",
                                        "url": "https://www.tiktok.com/@example.one/video/7300000000000000003",
@@ -1254,8 +1257,34 @@ def permission_tests(d):
     code, out = run("permissions.py", "--takedown", "some-streamer", "--from", "Sam", "--reason", "not that one",
                     "--only", "https://www.tiktok.com/@example.one/video/7300000000000000003", "--keep-permission",
                     cwd=f, now="2026-11-17T12:00:00Z")
-    ok("1 post(s) to delete" in out and "revoked" not in out, f"a one-post takedown:\n{out}")
+    ok("1 post(s) to delete" in out and "blocked" not in out, f"a one-post takedown:\n{out}")
     run("check_clips.py", "clipjob.json", cwd=f, now="2026-11-17T13:00:00Z")
+    # credit-only: no one asked, no proof, but every caption credits and links the creator
+    wjson(HOME[0], "permissions.json", {"creators": {}})
+    refused("permissions.py", "--add", "some-streamer", "--basis", "credit-only", "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE",
+            "--credit", "@somestreamer", cwd=f, now=T0, needle="scope.link")
+    refused("permissions.py", "--add", "some-streamer", "--basis", "credit-only", "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE",
+            "--link", "https://twitch.tv/somestreamer", cwd=f, now=T0, needle="scope.credit")
+    code, out = run("permissions.py", "--add", "some-streamer", "--name", "Some Streamer", "--basis", "credit-only",
+                    "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE", "--credit", "@somestreamer", "--link",
+                    "https://twitch.tv/somestreamer", cwd=f, now=T0)
+    g = rjson(HOME[0], "permissions.json")["creators"]["some-streamer"]["grants"][0]
+    ok(g["basis"] == "credit-only" and "proof" not in g and "granted_by" not in g and g["granted_at"] == "2026-11-16",
+       f"a credit-only grant: {g}")
+    code, out = run("campaign.py", "campaign.json", cwd=f, now=T0)
+    ok("no permission asked" in out and "twitch.tv/somestreamer" in out, f"credit-only on the checklist:\n{out}")
+    out = refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="tag @somestreamer")
+    ok("put https://twitch.tv/somestreamer in the caption" in out, f"the link is required:\n{out}")
+    j = copy.deepcopy(good)
+    for p in j["posts"]:
+        p["caption"] = caption("@somestreamer")
+    wjson(f, "clipjob.json", j)
+    refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="put https://twitch.tv/somestreamer")
+    for p in j["posts"]:
+        p["caption"] = caption("@somestreamer twitch.tv/somestreamer")
+    wjson(f, "clipjob.json", j)
+    run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    wjson(f, "clipjob.json", good)
     # a damaged file is left alone
     with open(PERMS[0], "w", encoding="utf-8") as fh:
         fh.write('{"creators": []}')

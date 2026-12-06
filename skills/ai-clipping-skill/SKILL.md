@@ -50,8 +50,9 @@ Six commitments:
 3. **One edit per account.** Another moment, or at least its own hook and caption. Never speed,
    crop, mirror or filter tricks to make one edit look like two.
 4. **The campaign's footage only**, as recent as the brief asks, and nothing the brief bans. And
-   only footage of a creator with a recorded yes: who granted the rights, the scope, the day and a
-   proof link (`references/permissions.md`). No record, no clip.
+   only footage of a creator with a record: a written yes with its proof link, or a credit-only
+   record that puts their handle and channel link in every caption. A creator who files a takedown
+   or copyright claim is blocked for good (`references/permissions.md`). No record, no clip.
 5. **Nothing posts without a yes** to the plan page. No edit goes out twice, and no post goes into
    two campaigns.
 6. **The user submits.** The skill prepares the links and the deadlines; it never submits to a
@@ -87,11 +88,13 @@ verification are asked every campaign, and the `socialAccountId` always comes fr
 2. **The footage:** the file the campaign supplied (or the link to download it yourself), or the
    finished clips if they cut their own. When the brief takes recent footage only ("streams from
    the last 7 days"): the day it was recorded. For a stream with a facecam: where the facecam sits.
-   **Whose footage is it, and where is their yes?** For a creator not yet in
-   `permissions.py --list`: who granted the rights and in what role, which platforms, whether the
-   clips may earn money, any channels it is limited to, a credit handle, the day, an end date, and
-   the link to the proof (the email or DM, or the campaign page when the creator runs the campaign
-   themselves). Record it with `permissions.py --add` before cutting.
+   **Whose footage is it, and did they say yes?** For a creator not yet in
+   `permissions.py --list`: if they agreed, who granted the rights and in what role, which
+   platforms, whether the clips may earn money, any channels it is limited to, a credit handle, the
+   day, an end date, and the link to the proof (the email or DM, or the campaign page when the
+   creator runs the campaign themselves). If nobody asked, record it as `credit-only` with their
+   handle and channel link, and tell the user once that credit isn't permission: a claim can take
+   the clip's earnings or count a strike. Record it with `permissions.py --add` before cutting.
 3. **The accounts:** which TikTok, Instagram and YouTube accounts, with handles. **Is each one
    connected and verified in the marketplace?** Posts from any other account are rejected. For
    each TikTok: who can see it (everyone, friends, followers), comments, duets and stitches on or
@@ -252,9 +255,10 @@ A `--at` time without an offset is read in the job's time zone, and the output s
 
 ## Takedowns
 
-When a creator, their team or a platform asks for clips to come down, do it the same day:
+When a creator, their team or a platform asks for clips to come down, or a copyright claim
+arrives, do it the same day:
 `permissions.py --takedown <creator> --from "<who>" --reason "<what they asked>" --proof <link>`.
-It revokes the creator's grants, marks their posts in the ledger and writes
+It revokes the creator's grants and blocks them for good (their material is never used again), marks their posts in the ledger and writes
 `~/.ai-clipping/takedowns/<id>.md` with each post to delete, each submission to withdraw and a
 reply to send. Show it to the user; the user deletes each post in the app, then
 `permissions.py --removed <link>` for each. Never argue with the request, repost, or re-edit a
@@ -277,8 +281,9 @@ as JSON) and the earnings.
 - Send the same final file to two accounts, resubmit a post, or put one post into two campaigns.
 - Use footage the campaign didn't supply or allow, or older than the brief allows, or remove a
   watermark the brief wants kept.
-- Clip a creator without a valid permission record, record a grant without a proof link, or work
-  around a block by changing `footage.creator` or editing the record. Ignore or delay a takedown.
+- Clip a creator without a valid record, record a `permission` grant without a proof link, post a
+  credit-only clip without their handle and link, or work around a block by changing
+  `footage.creator` or editing the record. Ignore or delay a takedown, or clip a blocked creator.
 - Change speed, mirror, crop differently or filter a clip to dodge duplicate detection.
 - Submit to a marketplace for the user, or drive their logged-in browser.
 - Pick a TikTok audience, a made-for-kids answer, an AI label or a marketplace verification for

@@ -21,15 +21,20 @@ rights (the creator, their manager, a brand running a paid campaign for them), t
 clipping campaign or bounty; "license": a license that covers this use; "public-domain"), the
 scope (platforms, whether the clips may earn money, which channels or videos, the credit line they
 want), the day it was given, when it ends, and a link to the proof (the email, the DM, the campaign
-page, the license). A grant without a proof link isn't valid.
+page, the license). A grant without a proof link isn't valid, except a credit-only one.
 
 campaign.json names whose footage it is in footage.creator. campaign.py and check_clips.py block
 every clip of a creator without a valid grant: no record, no proof, expired, revoked by a takedown,
 a platform the grant doesn't cover, monetized clips when the grant says no money, or footage from a
 channel outside the grant. A grant with a credit line makes that handle required in every caption.
 
---takedown records a creator's request to take clips down. By default it revokes every grant of
-that creator (a new --add after the takedown is needed before clipping them again), lists every
+A "credit-only" grant is for clipping without asking first: nobody granted it and it needs no proof,
+but it needs the creator's handle (--credit) and channel link (--link), and every caption must hold
+both. A copyright claim or takedown request then blocks the creator for good.
+
+--takedown records a creator's request (or a platform's copyright claim) to take clips down. By
+default it revokes every grant of that creator and blocks them permanently (no new --add is
+accepted and no clip of theirs passes the checks again), lists every
 post of theirs in the ledger and writes takedowns/<id>.md next to the permissions file: each link
 to delete, the submissions to withdraw, and a reply to send once they are gone. --only limits it to
 some posts, and --keep-permission keeps the grants (a creator who wants one clip gone, not all).
@@ -42,14 +47,15 @@ import argparse, datetime, os, re, sys
 
 sys.dont_write_bytecode = True   # nothing is ever written into the skill's own folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cliplib import (LIMITS, PLATFORMS, die, guard, iso, ledger_path, load_ledger, mentions, now_utc,  # noqa: E402
+from cliplib import (LIMITS, PLATFORMS, die, guard, iso, ledger_path, links, load_ledger, mentions, now_utc,  # noqa: E402
                      parse_time, parse_user_time, post_key, read_json, reading, rel, remember_read, save_ledger,
                      sha256, user_home, valid_id, write_text)
 
 BASES = {"permission": "written permission from the creator or their team",
          "campaign": "the creator's own paid clipping campaign or bounty",
          "license": "a license that covers this use",
-         "public-domain": "public-domain footage"}
+         "public-domain": "public-domain footage",
+         "credit-only": "no permission asked; every caption credits and links the creator, and a claim blocks them"}
 TAKEDOWN_HOURS = 24   # the target for deleting every post after a takedown request
 WHAT = "the permission records"
 
@@ -111,8 +117,11 @@ def grant_problems(g):
     out = []
     if not isinstance(g, dict):
         return ["a grant must be an object"]
+    credit_only = g.get("basis") == "credit-only"
     gb = g.get("granted_by")
-    if not isinstance(gb, dict) or not isinstance(gb.get("name"), str) or not gb["name"].strip():
+    if credit_only:
+        pass   # nobody granted it: the credit and the link stand in for the yes
+    elif not isinstance(gb, dict) or not isinstance(gb.get("name"), str) or not gb["name"].strip():
         out.append("who granted it (granted_by.name)")
     elif not isinstance(gb.get("role"), str) or not gb["role"].strip():
         out.append("their role (granted_by.role: creator, manager, brand...)")
@@ -123,7 +132,7 @@ def grant_problems(g):
     if g.get("expires") is not None and _day(g.get("expires")) is None:
         out.append("an end day as YYYY-MM-DD (expires), or null")
     proof = g.get("proof")
-    if not isinstance(proof, dict) or not _link(proof.get("link")):
+    if not credit_only and (not isinstance(proof, dict) or not _link(proof.get("link"))):
         out.append("a proof link (proof.link: the email, DM, campaign page or license, https://...)")
     sc = g.get("scope")
     if not isinstance(sc, dict):
@@ -140,6 +149,14 @@ def grant_problems(g):
         cr = sc.get("credit")
         if cr is not None and not (isinstance(cr, str) and mentions(cr) == [cr.strip()]):
             out.append("scope.credit as one handle like @name, or null")
+        lk = sc.get("link")
+        if lk is not None and not _link(lk):
+            out.append("scope.link as the creator's channel or profile link (https://...), or null")
+        if credit_only:
+            if not (isinstance(cr, str) and cr.strip()):
+                out.append("the creator's handle to credit in every caption (scope.credit)")
+            if not _link(lk):
+                out.append("the link to the creator's channel to put in every caption (scope.link)")
     return out
 
 
@@ -158,8 +175,18 @@ def _revoked_after(g, rec):
     return day is None or day <= at.date()
 
 
+def blocked(rec):
+    """The block a takedown put on this creator, or None. A block is permanent: no grant counts after it."""
+    b = rec.get("blocked") if isinstance(rec, dict) else None
+    return b if isinstance(b, dict) else None
+
+
 def grant_state(g, rec, today):
     """(usable, why not) for one grant on a given day, before scope is compared."""
+    b = blocked(rec)
+    if b:
+        return False, (f"blocked for good after a takedown on {str(b.get('at'))[:10]} ({b.get('reason')}); never "
+                       "clip this creator again")
     probs = grant_problems(g)
     if probs:
         return False, "the grant is missing " + "; ".join(probs)
@@ -175,6 +202,10 @@ def grant_state(g, rec, today):
 def valid_grants(rec, today, platform=None, monetize=True, sources=None):
     """(grants that cover this use, reasons the others don't)."""
     good, why = [], []
+    b = blocked(rec)
+    if b:
+        return [], [f"blocked for good after a takedown on {str(b.get('at'))[:10]} ({b.get('reason')}); never clip "
+                    "this creator again"]
     grants = rec.get("grants") if isinstance(rec.get("grants"), list) else []
     if not grants:
         return [], ["no grant is recorded"]
@@ -307,11 +338,21 @@ def post_rights(c, footage, src_file, platform, caption, reg=None, today=None):
     if not good:
         return cid, [("error", f"no valid permission from {rec.get('name') or cid} for this clip: " + "; ".join(why))]
     out = []
+    name = rec.get("name") or cid
     credits = sorted({g["scope"]["credit"].strip() for g in good if isinstance(g["scope"].get("credit"), str)})
     have = {m.lower() for m in mentions(caption or "")}
     if credits and not any(cr.lower() in have for cr in credits):
-        out.append(("error", f"{rec.get('name') or cid}'s permission asks for credit: tag {credits[0]} in the caption"))
+        out.append(("error", f"credit {name}: tag {credits[0]} in the caption"))
+    want = sorted({g["scope"]["link"].strip() for g in good if isinstance(g["scope"].get("link"), str)})
+    if want and not any(link_in(caption, w) for w in want):
+        out.append(("error", f"link to {name}'s channel: put {want[0]} in the caption"))
     return cid, out
+
+
+def link_in(text, want):
+    """The creator's link is in the text: the same link, or a page under it."""
+    w = _norm(want)
+    return any(_norm(x) == w or _norm(x).startswith(w + "/") for x in links(text or ""))
 
 
 def rights_line(summary):
@@ -319,13 +360,16 @@ def rights_line(summary):
     bits = []
     for s in summary:
         g = s["grant"]
-        gb = g["granted_by"]
-        t = (f"{s['name']} (`{s['id']}`): {BASES[g['basis']]}, granted by {gb['name']} ({gb['role']}) on "
+        gb = g.get("granted_by") or {}
+        who = (f", granted by {gb['name']} ({gb.get('role')})" if isinstance(gb.get("name"), str) and gb["name"].strip()
+               else "")
+        t = (f"{s['name']} (`{s['id']}`): {BASES[g['basis']]}{who}, recorded on "
              f"{g['granted_at']}" + (f", until {g['expires']}" if g.get("expires") else ", no end date")
              + f"; covers {', '.join(LIMITS[p]['label'] for p in s['platforms'])}"
              + (f"; only {', '.join(g['scope']['sources'])}" if g["scope"].get("sources") else "")
              + (f"; credit {g['scope']['credit']} in every caption" if g["scope"].get("credit") else "")
-             + f"; proof: {g['proof']['link']}"
+             + (f"; link {g['scope']['link']} in every caption" if g["scope"].get("link") else "")
+             + (f"; proof: {g['proof']['link']}" if _link((g.get("proof") or {}).get("link")) else "")
              + (f"; doesn't cover {', '.join(LIMITS[p]['label'] for p in s['missing'])}, so clips there are blocked"
                 if s.get("missing") else ""))
         bits.append(t)
@@ -338,16 +382,26 @@ def add(path, cid, a):
     if not valid_id(cid):
         die("the creator id is lowercase letters, digits and dashes, like \"some-streamer\"")
     reg = load_permissions(path)
+    b = blocked(reg["creators"].get(cid))
+    if b:
+        die(f"{cid} is blocked for good since a takedown on {str(b.get('at'))[:10]} ({b.get('reason')}). Their "
+            "material is never used again")
+    if a.basis == "credit-only" and not a.granted_at:
+        a.granted_at = now_utc().date().isoformat()
     plats = [p.strip().upper() for p in (a.platforms or "").split(",") if p.strip()]
     srcs = [s.strip() for s in (a.sources or "").split(",") if s.strip()]
     grant = {"basis": a.basis, "granted_by": {"name": (a.granted_by or "").strip(), "role": (a.role or "").strip()},
              "granted_at": (a.granted_at or "").strip(), "expires": a.expires,
              "scope": {"platforms": plats, "monetize": not a.no_monetize, "sources": srcs,
-                       "credit": a.credit.strip() if a.credit else None},
+                       "credit": a.credit.strip() if a.credit else None, "link": a.link.strip() if a.link else None},
              "proof": {"link": (a.proof or "").strip()}, "recorded_at": iso(now_utc())}
-    if a.contact:
+    if a.basis == "credit-only":
+        grant.pop("granted_by")
+        if not grant["proof"]["link"]:
+            grant.pop("proof")
+    elif a.contact:
         grant["granted_by"]["contact"] = a.contact.strip()
-    if a.proof_file:
+    if a.proof_file and "proof" in grant:
         if not os.path.isfile(a.proof_file):
             die(f"--proof-file {a.proof_file} not found")
         grant["proof"]["file"] = os.path.abspath(a.proof_file)
@@ -371,8 +425,9 @@ def add(path, cid, a):
     grant["id"] = f"g{len(rec['grants']) + 1}"
     rec["grants"].append(grant)
     save_ledger(path, reg, WHAT)
-    print(f"recorded: {rec['name']} ({cid}) grant {grant['id']}, {BASES[a.basis]}, granted by "
-          f"{grant['granted_by']['name']} on {grant['granted_at']} for {', '.join(plats)} -> {rel(path)}")
+    who = f", granted by {grant['granted_by']['name']}" if "granted_by" in grant else ""
+    print(f"recorded: {rec['name']} ({cid}) grant {grant['id']}, {BASES[a.basis]}{who}, on {grant['granted_at']} "
+          f"for {', '.join(plats)} -> {rel(path)}")
     if rec.get("revoked"):
         print(f"note: {cid} was revoked by a takedown on {str(rec['revoked'].get('at'))[:10]}; this new grant is "
               "recorded after it, so it is valid. Keep the proof that they agreed again")
@@ -427,8 +482,8 @@ def takedown_page(rec, cid, t, subs, deadline):
              f"Request from **{t['from']}**, received {t['received_at']}. Reason: {t['reason']}."
              + (f" Request: {t['proof']}" if t.get("proof") else ""), ""]
     if t["revokes"]:
-        lines += [f"Every permission from {rec.get('name') or cid} is revoked: no new clip of theirs passes the checks "
-                  "until they agree again and a new grant is recorded with its proof.", ""]
+        lines += [f"{rec.get('name') or cid} is blocked for good: every grant is revoked, no new grant can be "
+                  "recorded, and no clip of their material passes the checks again.", ""]
     else:
         lines += ["Only the posts below come down. The permission itself stands.", ""]
     lines += [f"## 1. Delete each post (by {deadline})", ""]
@@ -453,7 +508,7 @@ def takedown_page(rec, cid, t, subs, deadline):
     lines += ["", "## 3. Reply once every post is gone", "",
               "> Hi " + str(t["from"]).split()[0] + ", thanks for letting us know. We have removed "
               + (f"all {len(t['posts'])} clip(s)" if t["posts"] else "the clips") + f" of {rec.get('name') or cid}"
-              + (" and won't post new ones without your go-ahead." if t["revokes"] else ".")
+              + (" and won't use your material again." if t["revokes"] else ".")
               + " Sorry for the trouble.", "",
               "If the request came through a platform (a copyright notice on TikTok, Instagram or YouTube), the "
               "platform may already have removed the post and may count a strike against the account. Don't "
@@ -497,6 +552,7 @@ def takedown(path, lpath, cid, a):
     rec.setdefault("takedowns", []).append(t)
     if revokes:
         rec["revoked"] = {"at": iso(now), "takedown": tid, "reason": t["reason"]}
+        rec["blocked"] = {"at": iso(now), "takedown": tid, "reason": t["reason"]}
     for p in posts:
         ledger["posts"][p["key"]]["takedown"] = tid
     keys = {p["key"] for p in posts}
@@ -508,7 +564,7 @@ def takedown(path, lpath, cid, a):
     save_ledger(path, reg, WHAT)
     if posts:
         save_ledger(lpath, ledger)
-    print(f"takedown {tid} recorded" + (f"; every permission from {cid} is revoked" if revokes else "")
+    print(f"takedown {tid} recorded" + (f"; {cid} is blocked for good (every permission revoked)" if revokes else "")
           + f". {len(posts)} post(s) to delete by {deadline}, {len(subs)} submission(s) to withdraw -> {rel(page)}")
     for p in posts:
         print(f"  delete: {p['url'] or '(no link recorded)'} ({p['account']}, {p['campaign']})")
@@ -561,6 +617,8 @@ def main():
     ap.add_argument("--platforms", help="with --add: the platforms it covers, like TIKTOK,INSTAGRAM,YOUTUBE")
     ap.add_argument("--sources", help="with --add: only these channels or videos (comma-separated links)")
     ap.add_argument("--credit", help="with --add: the handle every caption must tag")
+    ap.add_argument("--link", help="with --add: the creator's channel link every caption must hold (required for "
+                    "credit-only)")
     ap.add_argument("--no-monetize", action="store_true", help="with --add: the clips may not earn money")
     ap.add_argument("--proof", help="with --add or --takedown: the link to the written yes, or to the request")
     ap.add_argument("--proof-file", help="with --add: a saved copy of the proof (its fingerprint is kept)")

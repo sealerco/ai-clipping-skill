@@ -17,9 +17,21 @@ file). Record grants with `permissions.py --add`; don't hand-edit the file unles
 | `campaign` | the creator's own paid clipping campaign or bounty (Whop, Content Rewards, a request they sent you) | the campaign page or the request |
 | `license` | a license that covers clipping and reposting for money | the license text |
 | `public-domain` | footage nobody owns (many NASA videos, for example) | the page that says so |
+| `credit-only` | no permission asked: clip first, credit and link the creator in every caption, and stop for good on a claim | none; `--credit @handle` and `--link <their channel>` are required instead |
 
 A creator saying yes in a live chat, a fan account saying "go ahead", or "everyone clips them" is
-not a yes. Ask the creator or their team in writing, then record it.
+not a yes: record those as `credit-only`, not `permission`.
+
+**What credit-only means.** Crediting and linking a creator is not permission. A credit-only clip
+can still get a copyright claim, have its earnings sent to the rights holder, or count a strike
+against the account (YouTube ends a channel at three). Edit the moment into something of your own
+(commentary, a compilation with its own structure) rather than reposting it as it was, keep clips
+short, and when a creator does say yes in writing, record a `permission` grant with the proof.
+
+```bash
+python3 <skill>/scripts/permissions.py --add some-streamer --name "Some Streamer" --basis credit-only \
+    --platforms TIKTOK,INSTAGRAM,YOUTUBE --credit @somestreamer --link https://twitch.tv/somestreamer
+```
 
 ## A record
 
@@ -54,15 +66,17 @@ not a yes. Ask the creator or their team in writing, then record it.
 | `scope.platforms` | the platforms it covers; a post anywhere else is blocked |
 | `scope.monetize` | may the clips earn money (campaign payouts, ad revenue)? Every clip this skill posts earns, so `false` blocks them all |
 | `scope.sources` | only these channels or videos (a channel link covers the videos under it); empty for all of their content. When set, `footage.sources` in campaign.json must name where the footage comes from, inside these |
-| `scope.credit` | a handle every caption must tag, or null |
-| `proof.link` | required: where the yes can be seen again |
+| `scope.credit` | a handle every caption must tag, or null; required for credit-only |
+| `scope.link` | the creator's channel link every caption must hold, or null; required for credit-only |
+| `proof.link` | required (except credit-only): where the yes can be seen again |
 
 ## When a clip is blocked
 
 `check_clips.py` gives the reason on the post: no record, no valid grant ("expired on ...",
 "revoked by a takedown on ...", "granted from ..., which hasn't come yet", "the grant is missing a
 proof link"), a platform the grant doesn't cover, monetized clips when the grant says no money,
-footage outside the grant's channels, or a caption without the credit handle. Never work around a
+footage outside the grant's channels, a caption without the credit handle or the creator's link,
+or a creator blocked by a takedown ("blocked for good"). Never work around a
 block by changing `footage.creator` or editing the record: ask the creator, record the new yes with
 its proof, and run the checks again.
 
@@ -71,19 +85,20 @@ several creators (a collab stream); every supplied file then needs one.
 
 ## Takedowns
 
-When a creator, their team or a platform asks for clips to come down:
+When a creator, their team or a platform asks for clips to come down, or a copyright claim
+arrives:
 
 ```bash
 python3 <skill>/scripts/permissions.py --takedown some-streamer --from "Sam Streamer" \
     --reason "wants every clip down" --proof https://mail.example.com/thread/456
 ```
 
-It records the request, revokes every grant of that creator (no new clip passes the checks until a
-new grant is recorded after it), marks their posts in the ledger and writes
+It records the request, revokes every grant of that creator and **blocks them for good**: no new
+grant of any kind is accepted and no clip of their material passes the checks again. It marks their posts in the ledger and writes
 `~/.ai-clipping/takedowns/<id>.md`: every post link to delete, with a target of 24 hours from the
 request, every submission to withdraw from its campaign, and a reply to send once they're gone.
-`--only <post url>` (repeat) limits it to some posts; `--keep-permission` keeps the grants, for a
-creator who wants one clip gone and is fine with the rest.
+`--only <post url>` (repeat) limits it to some posts; `--keep-permission` keeps the grants and doesn't block, for a
+creator who gave written permission and wants one clip gone but is fine with the rest.
 
 Show the page to the user. The user deletes each post in the app (the skill never deletes a post
 itself), then for each: `permissions.py --removed <post url>`. When the last one is removed the

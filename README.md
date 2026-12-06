@@ -16,7 +16,7 @@ Most clips that don't get paid broke a rule the brief stated. Each of these is c
 | A required hashtag, @mention or link missing | every caption checked for each item the brief requires, before posting |
 | The brief's watermark or logo missing | drawn on every clip, inside the area the app buttons leave clear |
 | Footage the campaign didn't supply, or too old | only the supplied files; the recording date against the brief's "last N days" |
-| A creator who never agreed, or asked for clips to come down | each creator needs a permission record (who granted it, platforms, dates, proof link) before a clip is cut; a takedown revokes it and lists every post to delete |
+| A creator who never agreed, or asked for clips to come down | each creator needs a record before a clip is cut: a written yes with its proof link, or credit-only (their handle and channel link in every caption); a takedown or copyright claim blocks them for good and lists every post to delete |
 | Too short, too long, not 9:16 | length and shape checked per platform and against the brief |
 | Posted from an account not verified in the marketplace | asked up front; an unverified account is blocked |
 | The same clip on two accounts | one edit per account; fingerprints in one ledger across every campaign you run |
