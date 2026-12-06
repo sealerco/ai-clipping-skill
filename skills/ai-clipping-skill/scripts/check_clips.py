@@ -11,7 +11,9 @@ Checked per post: the file (length, size, frame rate, codec, shape) for its plat
 length and shape; the caption starts with the disclosure (#ad) and holds every required hashtag,
 @mention and link; nothing banned and no engagement bait; the on-screen disclosure and watermark
 (from the manifest make_clips.py wrote, or declared for a clip the user made); the footage is one
-the campaign supplied; the brand's approval when the brief asks for it; a clip cut for this campaign,
+the campaign supplied; a valid permission record for the creator whose footage it is (permissions.py:
+who granted the rights, for this platform, not expired or taken down, with a proof link, and the
+credit handle it asks for in the caption); the brand's approval when the brief asks for it; a clip cut for this campaign,
 with this campaign's disclosure on screen (a line naming another brand is refused).
 
 Accounts: each has a socialAccountId from this session's social_accounts_list or "by_hand": true.
@@ -30,6 +32,7 @@ sys.dont_write_bytecode = True   # nothing is ever written into the skill's own 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import campaign as campaign_mod  # noqa: E402
+import permissions as perm_mod  # noqa: E402
 from cliplib import (place_name, ENGAGEMENT_BAIT, ENGAGEMENT_SOFT, LIMITS, PLATFORMS, TIKTOK_PRIVACY, clean_ranges,  # noqa: E402
                      die, file_issues, find_phrases, guard, hashtags, hide_ad_hits, is_num, ledger_path, links,
                      load_ledger, load_saved_accounts, account_key, mentions, money, norm_link, now_utc, overlap_share, parse_time,
@@ -278,6 +281,7 @@ def check_job(job_path, ledger_file=None):
     want_sd = (camp.get("on_screen") or {}).get("disclosure") if isinstance(camp.get("on_screen"), dict) else None
     links_where = camp.get("links_where") or "caption"
     now = now_utc()
+    rights_reg = perm_mod.load_permissions() if not own else None
     ai_default = job.get("ai_generated")
     rows, ids = [], set()
     for n, p in enumerate(posts, 1):
@@ -414,6 +418,13 @@ def check_job(job_path, ledger_file=None):
             elif (now.date() - day).days > recency:
                 bad("error", f"{src_file} was recorded on {rec}, {(now.date() - day).days} days ago; the brief takes "
                     f"footage from the last {recency:g} days only, so this clip would be rejected")
+        # whose footage it is: a creator without a valid permission record blocks the clip
+        if not own:
+            cid, r_issues = perm_mod.post_rights(camp, footage, src_file, plat, p.get("caption") if isinstance(
+                p.get("caption"), str) else "", rights_reg, now.date())
+            row["creator"] = cid
+            for lv, msg in r_issues:
+                bad(lv, msg)
         # the texts
         text = p.get("caption")
         title = p.get("title")

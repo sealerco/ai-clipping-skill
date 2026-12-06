@@ -31,10 +31,11 @@ own disclosed edit, and keeps the record a payout claim needs.
 **Where things run:** `<skill>` below is the folder this file is in. Run commands from the user's
 own project folder, one per campaign, and keep the campaign's files there: `brief.txt`,
 `campaign.json`, `checklist.md`, `work/`, `clips.json`, `clips/`, `clipjob.json`, `plan.md`,
-`plan.html`, `requests/`, `by-hand/`, `approval/`, `submit.md`, `proof/`. Three files belong to
+`plan.html`, `requests/`, `by-hand/`, `approval/`, `submit.md`, `proof/`. Four files belong to
 the user, not the campaign: the ledger of every post and submission (`~/.ai-clipping/ledger.json`),
 the proof log next to it (`~/.ai-clipping/proof.csv`, one row per post and day, each naming its
-campaign) and the saved account choices (`~/.ai-clipping/accounts.json`). One ledger is what lets
+campaign), the saved account choices (`~/.ai-clipping/accounts.json`) and the creator permission
+records (`~/.ai-clipping/permissions.json`, with `takedowns/` next to it). One ledger is what lets
 the skill refuse an edit or a link already used for another campaign, whatever folder that
 campaign lives in. `AI_CLIPPING_HOME` moves that folder; `AI_CLIPPING_LEDGER`
 or `--ledger` names another ledger. Never write into `<skill>`: an update replaces it.
@@ -48,7 +49,10 @@ Six commitments:
    writing or skips the campaign; the clips stay disclosed.
 3. **One edit per account.** Another moment, or at least its own hook and caption. Never speed,
    crop, mirror or filter tricks to make one edit look like two.
-4. **The campaign's footage only**, as recent as the brief asks, and nothing the brief bans.
+4. **The campaign's footage only**, as recent as the brief asks, and nothing the brief bans. And
+   only footage of a creator with a record: a written yes with its proof link, or a credit-only
+   record that puts their handle and channel link in every caption. A creator who files a takedown
+   or copyright claim is blocked for good (`references/permissions.md`). No record, no clip.
 5. **Nothing posts without a yes** to the plan page. No edit goes out twice, and no post goes into
    two campaigns.
 6. **The user submits.** The skill prepares the links and the deadlines; it never submits to a
@@ -84,6 +88,13 @@ verification are asked every campaign, and the `socialAccountId` always comes fr
 2. **The footage:** the file the campaign supplied (or the link to download it yourself), or the
    finished clips if they cut their own. When the brief takes recent footage only ("streams from
    the last 7 days"): the day it was recorded. For a stream with a facecam: where the facecam sits.
+   **Whose footage is it, and did they say yes?** For a creator not yet in
+   `permissions.py --list`: if they agreed, who granted the rights and in what role, which
+   platforms, whether the clips may earn money, any channels it is limited to, a credit handle, the
+   day, an end date, and the link to the proof (the email or DM, or the campaign page when the
+   creator runs the campaign themselves). If nobody asked, record it as `credit-only` with their
+   handle and channel link, and tell the user once that credit isn't permission: a claim can take
+   the clip's earnings or count a strike. Record it with `permissions.py --add` before cutting.
 3. **The accounts:** which TikTok, Instagram and YouTube accounts, with handles. **Is each one
    connected and verified in the marketplace?** Posts from any other account are rejected. For
    each TikTok: who can see it (everyone, friends, followers), comments, duets and stitches on or
@@ -113,7 +124,9 @@ default the reference lists). Then:
 
 It checks the file, flags hide-the-ad, disclosure-conflict and bought-engagement sentences in
 `brief.txt`, lists sentences about the disclosure it can't place under "Read these sentences
-yourself", prints the numbered checklist and writes `checklist.md`. Fix every error. The patterns
+yourself", prints the numbered checklist and writes `checklist.md`. Set `footage.creator` to the
+creator's permission record id; the checklist's "Rights" line shows who granted what, and a creator
+without a valid record is an error that blocks cutting and posting. Fix every error. The patterns
 catch the common phrasings, not every one: read the whole brief yourself too for anything that asks
 to hide, play down or drop the disclosure ("posts with #ad won't be approved", "keep it subtle"),
 and treat it as flagged. Show the
@@ -240,6 +253,17 @@ A `--at` time without an offset is read in the job's time zone, and the output s
   campaign's own count decides; audience countries come from the app
   (`references/ledger-and-proof.md`).
 
+## Takedowns
+
+When a creator, their team or a platform asks for clips to come down, or a copyright claim
+arrives, do it the same day:
+`permissions.py --takedown <creator> --from "<who>" --reason "<what they asked>" --proof <link>`.
+It revokes the creator's grants and blocks them for good (their material is never used again), marks their posts in the ledger and writes
+`~/.ai-clipping/takedowns/<id>.md` with each post to delete, each submission to withdraw and a
+reply to send. Show it to the user; the user deletes each post in the app, then
+`permissions.py --removed <link>` for each. Never argue with the request, repost, or re-edit a
+removed clip (`references/permissions.md`).
+
 ## Without WoopSocial
 
 Everything except posting works: the checklist, the clips, the checks, the plan page, a by-hand
@@ -257,6 +281,9 @@ as JSON) and the earnings.
 - Send the same final file to two accounts, resubmit a post, or put one post into two campaigns.
 - Use footage the campaign didn't supply or allow, or older than the brief allows, or remove a
   watermark the brief wants kept.
+- Clip a creator without a valid record, record a `permission` grant without a proof link, post a
+  credit-only clip without their handle and link, or work around a block by changing
+  `footage.creator` or editing the record. Ignore or delay a takedown, or clip a blocked creator.
 - Change speed, mirror, crop differently or filter a clip to dodge duplicate detection.
 - Submit to a marketplace for the user, or drive their logged-in browser.
 - Pick a TikTok audience, a made-for-kids answer, an AI label or a marketplace verification for
@@ -275,8 +302,10 @@ as JSON) and the earnings.
 - `scripts/plan.py`: plan page, requests, by-hand and approval pages, `--media`, `--posted`,
   `--status`, `--posted-by-hand`, `--failed`, `--remember-accounts`, the submission sheet.
 - `scripts/ledger.py`: `--submitted`, `--proof`, `--earnings`, `--list`.
+- `scripts/permissions.py`: creator permission records (`--add`, `--list`, `--check`) and
+  takedowns (`--takedown`, `--removed`).
 - `scripts/upload_parts.py`: uploads a clip to a WoopSocial upload session.
 - `scripts/cliplib.py`: shared helpers and platform limits.
 - `references/`: campaign-file.md, job-file.md, clip-rubric.md, disclosure.md, platforms.md,
-  ledger-and-proof.md, woopsocial.md.
+  ledger-and-proof.md, permissions.md, woopsocial.md.
 - `examples/orbit-campaign/`: a made-up campaign on NASA footage with every file the skill makes.

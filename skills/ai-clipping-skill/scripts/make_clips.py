@@ -774,6 +774,8 @@ def campaign_screen(spec, base):
     for lv, f, m in info["issues"]:
         if lv == "error" and f == "own_content":   # a paid campaign can never be cut without its disclosure
             die(f"{path}: {m}")
+        if lv == "error" and f == "footage.creator":   # no clip of a creator without a valid permission record
+            die(f"{path}: {m}")
     if not own and (not isinstance(scr.get("disclosure"), str) or not scr["disclosure"].strip()):
         die("the campaign has no on_screen.disclosure. Run campaign.py on it and fix it first: every campaign clip "
             "shows one in its first seconds")

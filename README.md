@@ -16,6 +16,7 @@ Most clips that don't get paid broke a rule the brief stated. Each of these is c
 | A required hashtag, @mention or link missing | every caption checked for each item the brief requires, before posting |
 | The brief's watermark or logo missing | drawn on every clip, inside the area the app buttons leave clear |
 | Footage the campaign didn't supply, or too old | only the supplied files; the recording date against the brief's "last N days" |
+| A creator who never agreed, or asked for clips to come down | each creator needs a record before a clip is cut: a written yes with its proof link, or credit-only (their handle and channel link in every caption); a takedown or copyright claim blocks them for good and lists every post to delete |
 | Too short, too long, not 9:16 | length and shape checked per platform and against the brief |
 | Posted from an account not verified in the marketplace | asked up front; an unverified account is blocked |
 | The same clip on two accounts | one edit per account; fingerprints in one ledger across every campaign you run |
@@ -216,9 +217,10 @@ skills/ai-clipping-skill/
     check_clips.py         every clip against the campaign, the platforms and the ledger
     plan.py                plan page, requests, by-hand and approval pages, posted record, submission sheet
     ledger.py              submissions, proof log, earnings
+    permissions.py         creator permission records and takedowns
     upload_parts.py        uploads clips to WoopSocial
     cliplib.py             shared helpers and each platform's limits
-  references/              campaign file, job file, clip rubric, disclosure, platforms, ledger, WoopSocial
+  references/              campaign file, job file, clip rubric, disclosure, platforms, ledger, permissions, WoopSocial
   examples/orbit-campaign/ a made-up campaign on NASA footage with every file the skill makes
   evals/evals.json         test prompts
 ```

@@ -26,6 +26,7 @@ account gets its own moment of the interview.
 |---|---|
 | `brief.txt` | the brief as pasted, with the one sentence that is never followed |
 | `campaign.json` | the brief as fields, written by the agent, plus `"example_demo": true` (the demo on-screen line) |
+| `permissions.json` | the permission record `footage.creator` points to: public-domain NASA footage, limited to this one video, with the link to NASA's media guidelines as proof |
 | `checklist.md` | `campaign.py campaign.json`: the EXAMPLE ONLY banner, the numbered checklist and the flagged sentence |
 | `work/transcript.txt`, `work/peaks.txt` | `transcribe.py behnken.mp4 --engine local --model small` (faster-whisper on the laptop, about 4 minutes); an interview at one level has no loud peaks. Proofread in two places before cutting: a question mark after "at this point" and a full stop after "prepared ourselves", so the Groundhog Day clip reads as whole sentences |
 | `clips.json` | the three moments, one per account, with a hook each; the Groundhog Day clip runs through its payoff ("our intent is to go through this mission and not find surprises") |
@@ -58,6 +59,7 @@ somewhere else (never run inside the skill's own folder), put the video in the c
 ```bash
 export AI_CLIPPING_HOME=example-home           # keep the example out of your own ledger and saved accounts
 export AI_CLIPPING_LEDGER=example-home/ledger.json
+mkdir -p example-home && cp permissions.json example-home/   # the permission record for the NASA footage
 python3 <skill>/scripts/campaign.py campaign.json
 python3 <skill>/scripts/transcribe.py behnken.mp4 --engine local --model small --out work
 python3 <skill>/scripts/make_clips.py clips.json --transcript work/transcript.json --out clips --width 540

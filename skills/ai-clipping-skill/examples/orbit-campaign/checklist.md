@@ -1,6 +1,6 @@
 # Campaign checklist: Training for Crew Dragon (EXAMPLE campaign, made up)
 
-Campaign id `example-orbit-crew-dragon`, brand Example Orbit, the example marketplace (made up). Brief dated 2026-11-15, checklist version `36987c32a4` (changes when the campaign file or the brief changes).
+Campaign id `example-orbit-crew-dragon`, brand Example Orbit, the example marketplace (made up). Brief dated 2026-11-15, checklist version `17acfc1cb4` (changes when the campaign file or the brief changes).
 
 **EXAMPLE ONLY: a made-up demo campaign.** Its clips show "EXAMPLE ONLY: not a real ad" where a real campaign's clips show their paid-partnership line. A real campaign can't use this.
 
@@ -12,16 +12,17 @@ Campaign id `example-orbit-crew-dragon`, brand Example Orbit, the example market
 6. **Profile bio:** example.com/orbit (set in each app before posting).
 7. **Length:** 15 to 60 seconds; shape 9:16.
 8. **Footage:** supplied footage only; files: behnken.mp4; from: https://images.nasa.gov/details/jsc2020m000132_Bob_Behnken_discusses_training_and_development_in_SpaceX_Crew_Dragon.
-9. **Audience:** at least 30% of viewers in the US, or the whole clip can be rejected after it has views. Post from accounts whose audience is there.
-10. **Engagement:** at least 3% of views (likes, comments and shares).
-11. **Time live:** stays public and unchanged for 30 days; views count for 30 days from the day a clip crosses the payout threshold.
-12. **Proof to keep:** analytics screenshot with views and audience countries at 72 hours. Screenshots at 48 hours, 72 hours and 7 days per post either way.
-13. **Approval:** no approval step before posting.
-14. **Sound:** no required sound.
-15. **Banned:** giveaway, #fyp.
-16. **Submitting:** within 30 minutes of posting; one post goes into one campaign, once.
-17. **Accounts:** post only from accounts connected and verified in the example marketplace (made up); posts from other accounts are rejected.
-18. **Overlap:** two accounts may share at most 50% of a clip's footage; each account gets its own edit.
+9. **Rights:** NASA (`nasa`): public-domain footage, granted by NASA (public domain, under its media usage guidelines) on 2026-11-15, no end date; covers Instagram Reels, TikTok, YouTube Shorts; only https://images.nasa.gov/details/jsc2020m000132_Bob_Behnken_discusses_training_and_development_in_SpaceX_Crew_Dragon; proof: https://www.nasa.gov/nasa-brand-center/images-and-media/.
+10. **Audience:** at least 30% of viewers in the US, or the whole clip can be rejected after it has views. Post from accounts whose audience is there.
+11. **Engagement:** at least 3% of views (likes, comments and shares).
+12. **Time live:** stays public and unchanged for 30 days; views count for 30 days from the day a clip crosses the payout threshold.
+13. **Proof to keep:** analytics screenshot with views and audience countries at 72 hours. Screenshots at 48 hours, 72 hours and 7 days per post either way.
+14. **Approval:** no approval step before posting.
+15. **Sound:** no required sound.
+16. **Banned:** giveaway, #fyp.
+17. **Submitting:** within 30 minutes of posting; one post goes into one campaign, once.
+18. **Accounts:** post only from accounts connected and verified in the example marketplace (made up); posts from other accounts are rejected.
+19. **Overlap:** two accounts may share at most 50% of a clip's footage; each account gets its own edit.
 
 ## Never followed
 
