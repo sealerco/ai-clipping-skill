@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip bounty request</title>
+<style>
+ :root { --ink:#1b1b1f; --muted:#5d5d66; --line:#d9d9e0; --bg:#fafafb; --accent:#3b5bdb; }
+ * { box-sizing:border-box; }
+ body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+ main { max-width:720px; margin:0 auto; padding:32px 20px 64px; }
+ h1 { font-size:28px; margin:0 0 4px; }
+ h2 { font-size:18px; margin:32px 0 8px; padding-top:16px; border-top:1px solid var(--line); }
+ p.lead, .hint { color:var(--muted); }
+ .hint { font-size:14px; margin:2px 0 0; }
+ label { display:block; font-weight:600; margin:14px 0 4px; }
+ input[type=text], input[type=email], input[type=number], input[type=date], textarea {
+   width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+ textarea { min-height:84px; }
+ .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0 16px; }
+ .check { display:flex; gap:10px; align-items:flex-start; font-weight:400; }
+ .check input { margin-top:5px; }
+ button { margin-top:28px; padding:12px 20px; font:inherit; font-weight:600; color:#fff; background:var(--accent);
+   border:0; border-radius:8px; cursor:pointer; }
+ #errors { color:#b3261e; margin-top:16px; }
+ .note { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Clip bounty request</h1>
+<p class="lead">Want your streams or videos clipped and posted to TikTok, Instagram Reels and YouTube Shorts? Fill this in. When you press the button, a file called <code>bounty-request.json</code> downloads. Send that file back to whoever gave you this page.</p>
+<p class="note">Clips you pay for are paid promotion. Every clip says so: "Paid partnership with" your name on screen for the first seconds, and #ad first in the caption. That's required by the platforms and by advertising law.</p>
+
+<form id="f" novalidate>
+<h2>You</h2>
+<div class="row">
+ <div><label for="name">Your name or channel name *</label><input id="name" type="text" maxlength="60" required></div>
+ <div><label for="contact">How to reach you *</label><input id="contact" type="text" placeholder="email or Discord" required></div>
+</div>
+<label for="handles">Your accounts</label>
+<textarea id="handles" placeholder="Twitch: yourname&#10;YouTube: @yourname&#10;TikTok: @yourname"></textarea>
+<p class="hint">One per line, "Platform: handle".</p>
+<div class="row">
+ <div><label for="genre">Genre</label><input id="genre" type="text" placeholder="FPS, Just Chatting, IRL, podcast"></div>
+ <div><label for="title">Name for this request</label><input id="title" type="text" placeholder="December highlights"></div>
+</div>
+
+<h2>What to clip</h2>
+<label for="sources">Where your content is *</label>
+<textarea id="sources" placeholder="https://twitch.tv/yourname/videos&#10;https://youtube.com/@yourname/streams"></textarea>
+<p class="hint">Links to your channel, VODs or a shared folder, one per line.</p>
+<div class="row">
+ <div><label for="recency">Only footage from the last ... days</label><input id="recency" type="number" min="1" placeholder="leave empty for any"></div>
+ <div><label for="minlen">Shortest clip (seconds)</label><input id="minlen" type="number" min="1" value="15"></div>
+ <div><label for="maxlen">Longest clip (seconds)</label><input id="maxlen" type="number" min="2" value="60"></div>
+</div>
+
+<h2>Where and how much</h2>
+<label>Platforms *</label>
+<label class="check"><input type="checkbox" name="plat" value="TIKTOK" checked> TikTok</label>
+<label class="check"><input type="checkbox" name="plat" value="INSTAGRAM" checked> Instagram Reels</label>
+<label class="check"><input type="checkbox" name="plat" value="YOUTUBE" checked> YouTube Shorts</label>
+<div class="row">
+ <div><label for="rate">Bounty per 1,000 views *</label><input id="rate" type="number" min="0" step="0.01" placeholder="1.00"></div>
+ <div><label for="currency">Currency</label><input id="currency" type="text" maxlength="3" value="USD"></div>
+ <div><label for="budget">Total budget</label><input id="budget" type="number" min="0" step="1" placeholder="500"></div>
+</div>
+<div class="row">
+ <div><label for="minviews">Pays from ... views</label><input id="minviews" type="number" min="0" placeholder="optional"></div>
+ <div><label for="cap">Most you'll pay for one clip</label><input id="cap" type="number" min="1" placeholder="optional"></div>
+ <div><label for="deadline">Run until</label><input id="deadline" type="date"></div>
+</div>
+
+<h2>Your rules</h2>
+<div class="row">
+ <div><label for="hashtags">Hashtags in every caption</label><input id="hashtags" type="text" placeholder="#yourname, #yourgame"></div>
+ <div><label for="mentions">Accounts to tag</label><input id="mentions" type="text" placeholder="@yourname"></div>
+</div>
+<div class="row">
+ <div><label for="links">Link in the caption</label><input id="links" type="text" placeholder="twitch.tv/yourname"></div>
+ <div><label for="watermark">Text on screen the whole clip</label><input id="watermark" type="text" maxlength="40" placeholder="twitch.tv/yourname"></div>
+</div>
+<label for="dont">Don't clip or say</label>
+<textarea id="dont" placeholder="No clips of chat usernames&#10;No spoilers for the story"></textarea>
+<label for="notes">Anything else</label>
+<textarea id="notes"></textarea>
+<label class="check"><input type="checkbox" id="approval"> I want to see each clip before it's posted</label>
+
+<h2>Permission</h2>
+<label class="check"><input type="checkbox" id="owns"> I own this content, or have the right to let others use it. *</label>
+<label class="check"><input type="checkbox" id="allows"> I allow it to be clipped, edited and posted on the clipper's accounts while this request runs. *</label>
+<label for="permname">Your full name *</label><input id="permname" type="text">
+
+<button type="submit">Download my request</button>
+<div id="errors" role="alert"></div>
+</form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const lines = v => v.split(/\n|,/).map(s => s.trim()).filter(Boolean);
+const num = v => v === "" ? null : Number(v);
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const errs = [];
+  const plats = [...document.querySelectorAll("input[name=plat]:checked")].map(x => x.value);
+  if (!$("name").value.trim()) errs.push("Your name or channel name.");
+  if (!$("contact").value.trim()) errs.push("How to reach you.");
+  if (!lines($("sources").value).length) errs.push("At least one link to your content.");
+  if (!plats.length) errs.push("At least one platform.");
+  if (!(num($("rate").value) > 0)) errs.push("A bounty per 1,000 views above 0.");
+  if (!$("owns").checked || !$("allows").checked) errs.push("Both permission boxes.");
+  if (!$("permname").value.trim()) errs.push("Your full name under Permission.");
+  if (errs.length) { $("errors").innerHTML = "Please fill in:<br>" + errs.join("<br>"); return; }
+  $("errors").textContent = "";
+  const handles = {};
+  for (const l of $("handles").value.split("\n")) {
+    const m = l.match(/^\s*([^:]+):\s*(.+?)\s*$/);
+    if (m) handles[m[1].trim().toUpperCase()] = m[2];
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const req = {
+    request_version: 1,
+    creator: {name: $("name").value.trim(), contact: $("contact").value.trim(), handles},
+    genre: $("genre").value.trim() || null,
+    title: $("title").value.trim() || null,
+    platforms: plats,
+    bounty: {currency: ($("currency").value.trim() || "USD").toUpperCase(), rate_per_1k: num($("rate").value),
+             min_views: num($("minviews").value), cap_per_clip: num($("cap").value), budget_total: num($("budget").value)},
+    footage: {sources: lines($("sources").value), recency_days: num($("recency").value)},
+    length: {min_s: num($("minlen").value) || 15, max_s: num($("maxlen").value) || 60},
+    caption: {hashtags: lines($("hashtags").value), mentions: lines($("mentions").value), links: lines($("links").value)},
+    watermark: $("watermark").value.trim() || null,
+    dont: $("dont").value.split("\n").map(s => s.trim()).filter(Boolean),
+    notes: $("notes").value.trim() || null,
+    deadline: $("deadline").value || null,
+    approval_before_posting: $("approval").checked,
+    permission: {owns_content: true, allows_reposting: true, name: $("permname").value.trim(), date: today}
+  };
+  const blob = new Blob([JSON.stringify(req, null, 1)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bounty-request.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+</script>
+</body>
+</html>

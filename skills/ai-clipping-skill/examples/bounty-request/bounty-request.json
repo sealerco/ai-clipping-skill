@@ -1,0 +1,19 @@
+{
+ "request_version": 1,
+ "creator": {"name": "Example Streamer", "contact": "clips@example.com", "handles": {"TWITCH": "examplestreamer"}},
+ "genre": "FPS",
+ "title": "December highlights (EXAMPLE request, made up)",
+ "platforms": ["TikTok", "Reels", "Shorts"],
+ "bounty": {"currency": "USD", "rate_per_1k": {"TIKTOK": 1.5, "INSTAGRAM": 1.0, "YOUTUBE": 0.6},
+            "min_views": 5000, "cap_per_clip": 200, "budget_total": 600},
+ "footage": {"sources": ["https://twitch.tv/examplestreamer/videos"], "recency_days": 14},
+ "length": {"min_s": 15, "max_s": 60},
+ "caption": {"hashtags": ["#examplestreamer"], "mentions": ["@examplestreamer"], "links": ["twitch.tv/examplestreamer"]},
+ "watermark": "twitch.tv/examplestreamer",
+ "bio": null,
+ "dont": ["No clips of chat usernames.", "No spoilers for the story mode."],
+ "notes": null,
+ "deadline": "2026-12-31",
+ "approval_before_posting": false,
+ "permission": {"owns_content": true, "allows_reposting": true, "name": "Example Streamer", "date": "2026-12-05"}
+}

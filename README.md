@@ -39,6 +39,7 @@ npx skills add social-media-skills/ai-clipping-skill -g -a claude-code -y
 ## Contents
 
 - [What the AI clipping skill does](#what-the-ai-clipping-skill-does)
+- [Creator bounty requests and Content Rewards leads](#creator-bounty-requests-and-content-rewards-leads)
 - [House rules](#house-rules)
 - [Requirements](#requirements)
 - [Install](#install)
@@ -60,6 +61,10 @@ Tell your agent "I joined a clipping campaign", "make clips for this Whop campai
 6. **Shows the plan** with `plan.py`: `plan.html` has every clip as it will go out and what it can earn.
 7. **Posts** all connected accounts after one clear yes, records each post, reads back the links and writes `submit.md` with the deadline per post. Accounts you post by hand get a ready page.
 8. **Keeps the record** with `ledger.py`: your submissions, a daily proof snapshot from WoopSocial's numbers, and the earnings estimate.
+
+## Creator bounty requests and Content Rewards leads
+
+Creators who want to be clipped fill in [`intake/form.html`](skills/ai-clipping-skill/intake/form.html) (a static page, no server) and send back the `bounty-request.json` it downloads. Content Rewards listings come in from an export of a scraper that reads its public Discover page, since Content Rewards has no API for clippers. `bounties.py` stores both in `~/.ai-clipping/bounties/`, lists them by status and bounty, and turns an accepted one into `campaign.json`, `brief.txt` and the checked checklist, so the rest of the workflow runs as for any campaign. Bounties are paid per 1,000 views, and bounty clips are disclosed like every paid clip. See [`references/bounty-request.md`](skills/ai-clipping-skill/references/bounty-request.md).
 
 ## House rules
 
@@ -211,6 +216,7 @@ skills/ai-clipping-skill/
   scripts/
     check_setup.py         what's installed, and how to add what isn't
     campaign.py            checks campaign.json, flags brief text, writes the checklist
+    bounties.py            creator bounty requests and Content Rewards leads, into campaigns
     transcribe.py          word timestamps (local, Groq, OpenAI or existing captions), loudest moments
     make_clips.py          vertical clips with captions, hook, disclosure, watermark or logo; facecam layout
     check_clips.py         every clip against the campaign, the platforms and the ledger
@@ -218,6 +224,7 @@ skills/ai-clipping-skill/
     ledger.py              submissions, proof log, earnings
     upload_parts.py        uploads clips to WoopSocial
     cliplib.py             shared helpers and each platform's limits
+  intake/form.html         the page a creator fills in to ask for clips
   references/              campaign file, job file, clip rubric, disclosure, platforms, ledger, WoopSocial
   examples/orbit-campaign/ a made-up campaign on NASA footage with every file the skill makes
   evals/evals.json         test prompts
