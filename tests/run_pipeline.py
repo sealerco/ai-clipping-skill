@@ -33,6 +33,7 @@ except ImportError:
 failed = []
 checks = 0
 HOME = [""]
+PERMS = [""]   # the creator permission records every run reads (AI_CLIPPING_PERMISSIONS)
 
 
 def home_file(name="ledger.json"):
@@ -56,6 +57,10 @@ def run(script, *args, cwd, expect=0, now=None):
     env.pop("CLIP_DEBUG", None)
     env.pop("AI_CLIPPING_LEDGER", None)
     env["AI_CLIPPING_HOME"] = HOME[0]   # the user-level ledger and accounts file, in the test folder
+    if PERMS[0]:
+        env["AI_CLIPPING_PERMISSIONS"] = PERMS[0]
+    else:
+        env.pop("AI_CLIPPING_PERMISSIONS", None)
     if now:
         env["CLIP_NOW"] = now
     else:
@@ -139,7 +144,8 @@ def campaign(**over):
          "caption": {"disclosure": "#ad", "hashtags": ["#testcard"], "mentions": ["@example.brand"], "links": ["example.com/test"]},
          "on_screen": {"disclosure": "Paid partnership with Example Brand", "disclosure_seconds": 3, "watermark": "TEST CARD"},
          "bio": "example.com/test", "length": {"min_s": 5, "max_s": 60}, "aspect": "9:16",
-         "footage": {"allowed": "supplied only", "files": ["source.mp4"], "sources": [], "recency_days": None},
+         "footage": {"allowed": "supplied only", "files": ["source.mp4"], "sources": [], "recency_days": None,
+                     "creator": "example-creator"},
          "audience": {"geo": "US", "min_share": 0.3}, "engagement_min": 0.03, "proof": ["screenshot at 72 hours"],
          "approval_before_posting": False, "required_sound": None, "banned": ["giveaway", "#fyp"], "max_overlap": 0.5}
     c.update(over)
@@ -591,6 +597,7 @@ def plan_tests(d, good):
     led = rjson(HOME[0], "ledger.json")
     ok(len(led["posts"]) == 2 and all(len(e["sha256"]) == 64 and e["campaign"] == "test-campaign" for e in led["posts"].values()),
        "ledger records both posts with fingerprints")
+    ok(all(e.get("creator") == "example-creator" for e in led["posts"].values()), "each post records whose footage it is")
     refused("plan.py", "clipjob.json", "--posted", "requests/test-campaign.json", "example-post-1", cwd=d, needle="already recorded")
     status = {"id": "example-post-1", "socialAccountPosts": [
         {"socialAccountId": "example-tt-1", "deliveryStatus": "PUBLISHED",
@@ -783,11 +790,11 @@ def fix_tests(d):
     wjson(f, "campaign.json", campaign(links_where="bio", bio=None))
     refused("campaign.py", "campaign.json", cwd=f, needle="bio")
     # footage recency: the recording day, never the file date
-    out = check(dict(footage={"allowed": "supplied only", "files": ["source.mp4"], "recency_days": 7}), expect=1)
+    out = check(dict(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4"], "recency_days": 7}), expect=1)
     ok("which day" in out and "footage.dates" in out, "an unknown recording day asks for it")
-    out = check(dict(footage={"allowed": "supplied only", "files": ["source.mp4"], "recency_days": 7, "dates": {"source.mp4": "2026-10-01"}}), expect=1)
+    out = check(dict(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4"], "recency_days": 7, "dates": {"source.mp4": "2026-10-01"}}), expect=1)
     ok("46 days ago" in out, f"old footage blocks:\n{out[-700:]}")
-    check(dict(footage={"allowed": "supplied only", "files": ["source.mp4"], "recency_days": 7, "dates": {"Source.MP4": "2026-11-14"}}), expect=0)
+    check(dict(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4"], "recency_days": 7, "dates": {"Source.MP4": "2026-11-14"}}), expect=0)
     # the brand's approval: a packet to send; a fingerprint that must match
     wjson(f, "campaign.json", campaign(approval_before_posting=True))
     wjson(f, "clipjob.json", good)
@@ -1070,6 +1077,192 @@ def round2_tests(d, have_manifest):
     HOME[0] = os.path.join(d, "user-home")
 
 
+def permission_tests(d):
+    """Creator permission records: a campaign without a valid one is blocked, the scope is enforced per
+    post, and a takedown revokes it and lists the posts to delete."""
+    f = os.path.join(d, "rights")
+    os.makedirs(f)
+    for name in ("a.mp4", "b.mp4", "c.mp4", "source.mp4", "brief.txt"):
+        shutil.copy(os.path.join(d, name), os.path.join(f, name))
+    HOME[0] = os.path.join(d, "home-rights")
+    saved = PERMS[0]
+    PERMS[0] = os.path.join(HOME[0], "permissions.json")
+    T0 = "2026-11-16T14:00:00Z"
+    posts = [declared("p-tt", "TikTok", "a.mp4", [[0, 8]]), declared("p-ig", "Reels", "b.mp4", [[20, 28]]),
+             declared("p-yt", "Shorts", "c.mp4", [[30, 38]])]
+    good = job(posts)
+    wjson(f, "clipjob.json", good)
+
+    def camp(**footage):
+        ft = {"allowed": "supplied only", "files": ["source.mp4"], "sources": [], "creator": "some-streamer"}
+        ft.update(footage)
+        wjson(f, "campaign.json", campaign(footage={k: v for k, v in ft.items() if v is not None}))
+
+    def grant(**over):
+        g = {"id": "g1", "basis": "permission", "granted_by": {"name": "Sam Streamer", "role": "creator"},
+             "granted_at": "2026-11-01", "expires": None, "proof": {"link": "https://example.com/dm-screenshot"},
+             "scope": {"platforms": ["TIKTOK", "INSTAGRAM", "YOUTUBE"], "monetize": True, "sources": [], "credit": None}}
+        for k, v in over.items():
+            if k in g["scope"]:
+                g["scope"][k] = v
+            else:
+                g[k] = v
+        return g
+
+    def perms(*grants, **rec):
+        r = {"name": "Some Streamer", "grants": list(grants)}
+        r.update(rec)
+        os.makedirs(HOME[0], exist_ok=True)
+        wjson(HOME[0], "permissions.json", {"creators": {"some-streamer": r}})
+
+    # no creator named, then a creator with no record: blocked before cutting
+    camp(creator=None)
+    refused("campaign.py", "campaign.json", cwd=f, needle="footage.creator")
+    camp()
+    out = refused("campaign.py", "campaign.json", cwd=f, needle="no permission record for some-streamer")
+    out = refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="no permission record")
+    ok(out.count("BLOCKED") == 3, f"every clip of a creator without a record is blocked:\n{out}")
+    if not NO_CUT:
+        wjson(f, "clips.json", {"video": "source.mp4", "campaign": "campaign.json",
+                                "clips": [{"id": "1", "start": 0.0, "end": 9.8}]})
+        refused("make_clips.py", "clips.json", "--out", "clips", cwd=f, needle="no permission record")
+    camp(creator="Not An Id")
+    refused("campaign.py", "campaign.json", cwd=f, needle="creator id")
+    camp()
+
+    # --add: every field the record needs, then a valid one
+    base = ["--name", "Some Streamer", "--granted-by", "Sam Streamer", "--role", "creator", "--basis", "permission",
+            "--granted-at", "2026-11-01", "--platforms", "TIKTOK"]
+    refused("permissions.py", "--add", "some-streamer", *base, cwd=f, needle="proof link")
+    refused("permissions.py", "--add", "some-streamer", *base, "--proof", "not a link", cwd=f, needle="proof link")
+    refused("permissions.py", "--add", "some-streamer", *base[:-2], "--platforms", "MYSPACE", "--proof",
+            "https://example.com/yes", cwd=f, needle="platforms")
+    refused("permissions.py", "--add", "Some Streamer", *base, "--proof", "https://example.com/yes", cwd=f, needle="creator id")
+    code, out = run("permissions.py", "--add", "some-streamer", *base, "--proof", "https://example.com/yes",
+                    "--handle", "TWITCH=somestreamer", cwd=f, now=T0)
+    rec = rjson(HOME[0], "permissions.json")["creators"]["some-streamer"]
+    ok(rec["grants"][0]["proof"]["link"] == "https://example.com/yes" and rec["grants"][0]["granted_by"]["name"] == "Sam Streamer"
+       and rec["grants"][0]["scope"]["platforms"] == ["TIKTOK"] and rec["handles"]["TWITCH"] == "somestreamer",
+       f"the record holds who, scope, date and proof: {rec}")
+    code, out = run("permissions.py", "--check", "some-streamer", "--platform", "TIKTOK", cwd=f, now=T0)
+    code, out = run("permissions.py", "--check", "some-streamer", "--platform", "YOUTUBE", cwd=f, now=T0, expect=1)
+    ok("BLOCKED" in out, f"--check outside the scope:\n{out}")
+    run("permissions.py", "--check", "nobody", cwd=f, now=T0, expect=1)
+    code, out = run("permissions.py", "--list", cwd=f, now=T0)
+    ok("some-streamer" in out and "valid" in out, f"--list:\n{out}")
+
+    # the checklist shows the rights; only TikTok is covered, so Reels and Shorts are blocked
+    code, out = run("campaign.py", "campaign.json", cwd=f, now=T0)
+    ok("**Rights:**" in out and "Sam Streamer" in out and "https://example.com/yes" in out, f"rights on the checklist:\n{out}")
+    ok("doesn't cover Instagram Reels, YouTube Shorts" in out, f"uncovered platforms warned:\n{out}")
+    out = refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="not Instagram Reels")
+    ok("not YouTube Shorts" in out and out.count("BLOCKED") == 2, f"only the covered platform passes:\n{out}")
+
+    # each way a grant stops counting
+    camp()
+    for g, needle in ((grant(expires="2026-11-10"), "expired on 2026-11-10"),
+                      (grant(granted_at="2026-12-01"), "hasn't come yet"),
+                      (grant(monetize=False), "may not earn money"),
+                      (grant(proof={}), "proof link"),
+                      (grant(granted_by={"name": "Sam"}), "role")):
+        perms(g)
+        refused("campaign.py", "campaign.json", cwd=f, now=T0, needle=needle)
+        refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle=needle)
+    # sources: a grant for one channel covers its videos, not another channel, and needs footage.sources
+    perms(grant(sources=["https://twitch.tv/somestreamer"]))
+    refused("campaign.py", "campaign.json", cwd=f, now=T0, needle="footage.sources")
+    camp(sources=["https://www.twitch.tv/somestreamer2/videos/1"])
+    refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="covers only")
+    camp(sources=["https://www.twitch.tv/somestreamer/videos/1"])
+    run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    # a credit line in the grant is required in every caption
+    camp()
+    perms(grant(credit="@somestreamer"))
+    out = refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="tag @somestreamer")
+    j = copy.deepcopy(good)
+    for p in j["posts"]:
+        p["caption"] = caption("@somestreamer")
+    wjson(f, "clipjob.json", j)
+    run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    wjson(f, "clipjob.json", good)
+    # footage from two creators: each file needs one, and each needs a record
+    camp(files=["source.mp4", "other.mp4"], creator={"source.mp4": "some-streamer"})
+    refused("campaign.py", "campaign.json", cwd=f, now=T0, needle="other.mp4")
+    camp(files=["source.mp4", "other.mp4"], creator={"source.mp4": "some-streamer", "other.mp4": "another-one"})
+    perms(grant())
+    refused("campaign.py", "campaign.json", cwd=f, now=T0, needle="no permission record for another-one")
+    # own content needs no record
+    own = campaign(own_content=True, promotes_own_business=False, brand=None, marketplace=None, platforms={
+        "TIKTOK": {"rate_per_1k": 0}}, min_payout=None, cap_per_clip=None, budget_total=None, fee_pct=None,
+        caption={"disclosure": None, "hashtags": [], "mentions": [], "links": []}, on_screen=None, audience=None,
+        footage={"allowed": "my own streams", "files": ["source.mp4"]})
+    wjson(f, "own.json", own)
+    code, out = run("campaign.py", "own.json", "--out", "own-checklist.md", cwd=f, now=T0, expect=None)
+    ok("footage.creator" not in out, f"own content needs no permission record:\n{out}")
+
+    # takedown: revokes, lists the posts and the submissions, then each removal closes it
+    camp()
+    perms(grant())
+    run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    url1 = "https://www.tiktok.com/@example.one/video/7300000000000000001"
+    url2 = "https://www.instagram.com/reel/ABCdef123/"
+    wjson(HOME[0], "ledger.json", {"posts": {
+        "x1|example-tt-1": {"postId": "x1", "campaign": "test-campaign", "account": "TikTok", "platform": "TIKTOK",
+                            "url": url1, "creator": "some-streamer"},
+        "x1|example-ig-1": {"postId": "x1", "campaign": "test-campaign", "account": "Reels", "platform": "INSTAGRAM",
+                            "url": url2, "creator": "some-streamer"},
+        "x2|example-tt-1": {"postId": "x2", "campaign": "other", "account": "TikTok", "platform": "TIKTOK",
+                            "url": "https://www.tiktok.com/@example.one/video/7300000000000000002", "creator": "someone-else"}},
+        "submissions": [{"url": url1, "campaign": "test-campaign", "submission_id": "sub-1"}], "campaigns": {}})
+    refused("permissions.py", "--takedown", "some-streamer", cwd=f, now=T0, needle="--from")
+    refused("permissions.py", "--takedown", "some-streamer", "--from", "Sam Streamer", "--reason", "x", "--only",
+            "https://www.tiktok.com/@example.one/video/999", cwd=f, now=T0, needle="aren't in the ledger")
+    code, out = run("permissions.py", "--takedown", "some-streamer", "--from", "Sam Streamer", "--reason",
+                    "wants every clip down", "--proof", "https://example.com/email", cwd=f, now=T0)
+    ok("2 post(s) to delete" in out and "1 submission(s)" in out and "revoked" in out, f"takedown summary:\n{out}")
+    pages = os.listdir(os.path.join(HOME[0], "takedowns"))
+    ok(len(pages) == 1, f"one takedown page: {pages}")
+    page = open(os.path.join(HOME[0], "takedowns", pages[0]), encoding="utf-8").read()
+    ok(url1 in page and url2 in page and "sub-1" in page and "7300000000000000002" not in page,
+       f"the page lists their posts and submissions only:\n{page}")
+    led = rjson(HOME[0], "ledger.json")
+    ok(led["posts"]["x1|example-tt-1"].get("takedown") and not led["posts"]["x2|example-tt-1"].get("takedown"),
+       "the ledger marks their posts")
+    refused("campaign.py", "campaign.json", cwd=f, now="2026-11-16T15:00:00Z", needle="revoked by a takedown")
+    refused("check_clips.py", "clipjob.json", cwd=f, now="2026-11-16T15:00:00Z", needle="revoked by a takedown")
+    code, out = run("permissions.py", "--list", cwd=f, now="2026-11-16T15:00:00Z")
+    ok("BLOCKED" in out and "2 post(s) still up" in out, f"--list after the takedown:\n{out}")
+    refused("permissions.py", "--removed", "https://www.tiktok.com/@example.one/video/123", cwd=f, needle="open takedown")
+    code, out = run("permissions.py", "--removed", url1 + "?is_from_webapp=1", cwd=f, now="2026-11-16T15:00:00Z")
+    ok("1 post(s) still up" in out, f"first removal:\n{out}")
+    refused("permissions.py", "--removed", url1, cwd=f, needle="already marked")
+    code, out = run("permissions.py", "--removed", url2, cwd=f, now="2026-11-16T15:10:00Z")
+    ok("is done" in out, f"last removal closes it:\n{out}")
+    led = rjson(HOME[0], "ledger.json")
+    ok(led["posts"]["x1|example-ig-1"].get("removed_at"), "the ledger records the removal")
+    # agreeing again after the takedown: a new grant recorded later is valid
+    code, out = run("permissions.py", "--add", "some-streamer", *base[:-2], "--platforms", "TIKTOK,INSTAGRAM,YOUTUBE",
+                    "--proof", "https://example.com/yes-again", cwd=f, now="2026-11-17T10:00:00Z")
+    ok("revoked by a takedown" in out, f"the new grant notes the takedown:\n{out}")
+    run("check_clips.py", "clipjob.json", cwd=f, now="2026-11-17T11:00:00Z")
+    # a takedown of one post keeps the permission
+    led = rjson(HOME[0], "ledger.json")
+    led["posts"]["x3|example-tt-1"] = {"postId": "x3", "campaign": "test-campaign", "account": "TikTok", "platform": "TIKTOK",
+                                       "url": "https://www.tiktok.com/@example.one/video/7300000000000000003",
+                                       "creator": "some-streamer"}
+    wjson(HOME[0], "ledger.json", led)
+    code, out = run("permissions.py", "--takedown", "some-streamer", "--from", "Sam", "--reason", "not that one",
+                    "--only", "https://www.tiktok.com/@example.one/video/7300000000000000003", "--keep-permission",
+                    cwd=f, now="2026-11-17T12:00:00Z")
+    ok("1 post(s) to delete" in out and "revoked" not in out, f"a one-post takedown:\n{out}")
+    run("check_clips.py", "clipjob.json", cwd=f, now="2026-11-17T13:00:00Z")
+    # a damaged file is left alone
+    with open(PERMS[0], "w", encoding="utf-8") as fh:
+        fh.write('{"creators": []}')
+    refused("permissions.py", "--list", cwd=f, needle="damaged")
+    PERMS[0] = saved
+
+
 def media_fix_tests(d):
     """Transcripts in odd encodings, loud moments, upload sessions, and (with Pillow) the new cuts."""
     m = os.path.join(d, "media")
@@ -1094,7 +1287,7 @@ def media_fix_tests(d):
     refused("upload_parts.py", "session.json", "a.mp4", cwd=m, needle="once each")
     if NO_CUT:
         return
-    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "files": ["source.mp4", "phone.mp4", "mute.mp4",
+    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4", "phone.mp4", "mute.mp4",
                                                                                          "stream.mp4"]}))
     with open(os.path.join(m, "brief.txt"), "w", encoding="utf-8") as fh:
         fh.write(BRIEF)
@@ -1142,7 +1335,7 @@ def media_fix_tests(d):
     # a logo from the brief, top right, inside the safe zone
     logo = Image.new("RGBA", (400, 200), (255, 0, 0, 255))
     logo.save(os.path.join(m, "logo.png"))
-    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "files": ["source.mp4", "stream.mp4"]},
+    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4", "stream.mp4"]},
                                       on_screen={"disclosure": "Paid partnership with Example Brand", "disclosure_seconds": 3,
                                                  "watermark": {"image": "logo.png", "position": "top-right", "opacity": 1,
                                                                "scale": 0.2}}))
@@ -1159,7 +1352,7 @@ def media_fix_tests(d):
     wjson(m, "clips.json", base)
     refused("make_clips.py", "clips.json", "--transcript", "work/transcript.json", "--out", "clips", cwd=m, needle="logo")
     # a streamer layout: facecam on top, gameplay below
-    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "files": ["source.mp4", "stream.mp4"]}))
+    wjson(m, "campaign.json", campaign(footage={"allowed": "supplied only", "creator": "example-creator", "files": ["source.mp4", "stream.mp4"]}))
     shutil.copy(os.path.join(m, "source.mp4"), os.path.join(m, "stream.mp4"))
     spec = dict(base, video="stream.mp4", clips=[dict(base["clips"][0], reframe="stack", punch=True,
                                                       facecam={"x": 960, "y": 0, "w": 320, "h": 240})])
@@ -1194,6 +1387,11 @@ def main():
     unit_tests()
     d = tempfile.mkdtemp(prefix="clip-test-")
     HOME[0] = os.path.join(d, "user-home")
+    PERMS[0] = os.path.join(d, "permissions.json")
+    wjson(d, "permissions.json", {"creators": {"example-creator": {"name": "Example Creator", "grants": [
+        {"id": "g1", "basis": "campaign", "granted_by": {"name": "Example Brand", "role": "brand"},
+         "granted_at": "2026-01-01", "expires": None, "proof": {"link": "https://example.com/campaign"},
+         "scope": {"platforms": ["TIKTOK", "INSTAGRAM", "YOUTUBE"], "monetize": True, "sources": [], "credit": None}}]}}})
     try:
         make_source(d)
         with open(os.path.join(d, "brief.txt"), "w", encoding="utf-8") as fh:
@@ -1209,6 +1407,7 @@ def main():
         fix_tests(d)
         round2_tests(d, have_manifest)
         media_fix_tests(d)
+        permission_tests(d)
         skill = os.path.join(ROOT, "skills", "ai-clipping-skill")
         stray = [os.path.join(r, f) for r, ds, fs in os.walk(skill) for f in fs + ds if f == "__pycache__" or f.endswith(".pyc")]
         ok(not stray, f"scripts wrote into the skill folder: {stray}")

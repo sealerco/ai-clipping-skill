@@ -57,6 +57,7 @@ that must not appear) or is told to the user as a manual step.
 | `footage.allowed` | the rule in words | `"supplied footage only"` |
 | `footage.files` | source file names the campaign supplied; other sources are refused | `["interview.mp4"]` |
 | `footage.sources` | where the brief says the footage comes from | `["<link from the brief>"]` |
+| `footage.creator` | whose footage it is: the id of their permission record (`references/permissions.md`), or `{"<source file>": "<creator id>"}` for footage from several creators. Required unless `own_content`; clips of a creator without a valid record are blocked | `"some-streamer"` |
 | `footage.recency_days` | footage must be this new, or null | `null` |
 | `footage.dates` | the day each source file was recorded (`YYYY-MM-DD`), asked from the user when the brief has a recency rule; never the file's date on disk | `{"stream-1114.mp4": "2026-11-14"}` |
 | `audience` | minimum share of viewers in a country, or null | `{"geo": "US", "min_share": 0.3}` |
@@ -78,6 +79,9 @@ caption of that platform's post; `caption.mentions` holds what every caption nee
 - `#ad` in `banned`: the brief asks to drop the disclosure. It is never dropped.
 - A cap lower than the minimum payout, a cap of 0, rates that aren't numbers, a platform the skill
   doesn't post to.
+- No `footage.creator` (unless `own_content`), a creator with no permission record, or one whose
+  record has no valid grant: expired, revoked by a takedown, no proof link, no money allowed, or
+  footage outside the channels it covers (`references/permissions.md`).
 - A logo watermark whose file isn't next to campaign.json, `links_where: "bio"` without a `bio`,
   footage dates that aren't `YYYY-MM-DD`.
 

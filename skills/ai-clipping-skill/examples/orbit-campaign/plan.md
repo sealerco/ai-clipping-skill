@@ -1,7 +1,7 @@
 <!-- written by plan.py; it replaces this file on every run -->
 # Clip plan: Training for Crew Dragon (EXAMPLE campaign, made up)
 
-Campaign `example-orbit-crew-dragon` for Example Orbit. Checklist version `36987c32a4`. Planned Mon 16 Nov 09:00 America/New_York (EST).
+Campaign `example-orbit-crew-dragon` for Example Orbit. Checklist version `17acfc1cb4`. Planned Mon 16 Nov 09:00 America/New_York (EST).
 
 3 clips for 3 accounts (2 posts through WoopSocial, 1 by hand). Everything goes out now, when you say yes, so you can submit each link within 30 minutes.
 

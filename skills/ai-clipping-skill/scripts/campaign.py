@@ -19,6 +19,10 @@ It also reads the raw brief text (the "brief_file" in campaign.json, or --brief)
 - sentences that name the disclosure next to a "no" or a rejection which the patterns can't place:
   listed under "Read these sentences yourself" for the agent to read.
 
+footage.creator names whose footage it is. Unless the campaign is own_content, that creator needs a
+valid permission record (permissions.py: who granted the rights, the scope, the day, a proof link);
+without one, or after a takedown revoked it, the campaign has an error and no clip is cut or posted.
+
 own_content (your own content on your own accounts, nobody paying per view) is refused when the
 campaign has a marketplace, a brand, a rate, a payout rule, a budget or a fee, or when its brief
 talks about hiding the ad: those are paid campaigns, and every clip of a paid campaign is disclosed.
@@ -33,6 +37,7 @@ from cliplib import (place_name, DISCLOSURE_CONFLICT, ENGAGEMENT_BAIT, ENGAGEMEN
                      PLATFORMS, asks_for, die, find_phrases, guard, hashtags, hide_ad_hits, is_num, mentions, money,
                      parse_time, read_json, read_yourself, reading, rel, sound_spec, terms, threshold_views, valid_id, with_defaults,
                      write_text)
+import permissions as perm_mod  # noqa: E402
 
 DISCLOSURE_WORDS = ("ad", "ads", "advert", "advertisement", "sponsored", "paid", "partnership", "promotion",
                     "promoted", "anzeige", "werbung", "reclame", "publicité", "publicidad", "pubblicità")
@@ -277,6 +282,8 @@ def check_campaign(c, path="campaign.json", base_dir="."):
             bad("footage.files", "a list of the source file names the campaign supplied (empty when any allowed source)")
         if ft.get("recency_days") is not None and not _num(ft.get("recency_days"), 1):
             bad("footage.recency_days", "how new the footage must be, in days, or null")
+        for f, m in perm_mod.check_creator_field(c):
+            bad(f, m)
         dates = ft.get("dates")
         if dates is not None and (not isinstance(dates, dict) or not all(
                 isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) for v in dates.values())):
@@ -343,6 +350,10 @@ def load(path, brief_path=None):
     if isinstance(raw, dict) and raw.get("own_content") is True and (hide or conflict):
         issues.append(("error", "own_content", "the brief talks about the ad disclosure, so it is a paid campaign: "
                        "own_content can't be used. Take it out; every clip is disclosed"))
+    rights = []
+    if isinstance(raw, dict) and not any(f == "footage.creator" for _, f, _ in issues):
+        r_issues, rights = perm_mod.campaign_rights(raw)
+        issues += r_issues
     with open(path, "rb") as fh:
         h = hashlib.sha256(fh.read())
     if text is not None:
@@ -352,7 +363,7 @@ def load(path, brief_path=None):
         c["watermark_spec"] = watermark_spec((raw.get("on_screen") or {}).get("watermark") if isinstance(
             raw.get("on_screen"), dict) else None, base)
     return {"campaign": c, "raw": raw, "issues": issues, "brief": text, "brief_path": full, "hide": hide,
-            "conflict": conflict, "bait": bait, "read": read, "version": h.hexdigest()[:10], "base_dir": base}
+            "conflict": conflict, "bait": bait, "read": read, "version": h.hexdigest()[:10], "base_dir": base, "rights": rights}
 
 
 def rate_line(c):
@@ -442,6 +453,10 @@ def checklist(info):
     if isinstance(ft.get("dates"), dict) and ft["dates"]:
         foot += "; recorded: " + ", ".join(f"{k} on {v}" for k, v in ft["dates"].items())
     items.append(f"**Footage:** {foot}.")
+    if info.get("rights"):
+        items.append(perm_mod.rights_line(info["rights"]))
+    elif own:
+        items.append("**Rights:** your own content; no permission record needed.")
     aud = c.get("audience")
     items.append(f"**Audience:** at least {aud['min_share']:.0%} of viewers in {place_name(aud['geo'])}, or the whole clip can be "
                  "rejected after it has views. Post from accounts whose audience is there." if isinstance(aud, dict)

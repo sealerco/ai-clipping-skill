@@ -1,0 +1,38 @@
+{
+ "creators": {
+  "nasa": {
+   "name": "NASA",
+   "handles": {},
+   "grants": [
+    {
+     "id": "g1",
+     "basis": "public-domain",
+     "granted_by": {
+      "name": "NASA",
+      "role": "public domain, under its media usage guidelines"
+     },
+     "granted_at": "2026-11-15",
+     "expires": null,
+     "scope": {
+      "platforms": [
+       "TIKTOK",
+       "INSTAGRAM",
+       "YOUTUBE"
+      ],
+      "monetize": true,
+      "sources": [
+       "https://images.nasa.gov/details/jsc2020m000132_Bob_Behnken_discusses_training_and_development_in_SpaceX_Crew_Dragon"
+      ],
+      "credit": null
+     },
+     "proof": {
+      "link": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+     },
+     "note": "NASA footage is generally not copyrighted. Its use must not imply endorsement by NASA or by anyone shown.",
+     "recorded_at": "2026-11-15T09:00:00+00:00"
+    }
+   ],
+   "takedowns": []
+  }
+ }
+}

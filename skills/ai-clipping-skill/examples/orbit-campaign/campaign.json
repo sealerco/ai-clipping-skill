@@ -59,7 +59,8 @@
   "sources": [
    "https://images.nasa.gov/details/jsc2020m000132_Bob_Behnken_discusses_training_and_development_in_SpaceX_Crew_Dragon"
   ],
-  "recency_days": null
+  "recency_days": null,
+  "creator": "nasa"
  },
  "audience": {
   "geo": "US",

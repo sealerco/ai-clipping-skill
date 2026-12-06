@@ -804,6 +804,11 @@ def _file_fp(path):
         return None
 
 
+def remember_read(path):
+    """Note a shared file's fingerprint as it was read, so save_ledger refuses to overwrite a later write."""
+    _LOADED[os.path.abspath(path)] = _file_fp(path)
+
+
 def load_ledger(path=None):
     """ledger.json: {"posts": {"<postId>|<account>": {...}}, "submissions": [{...}], "campaigns":
     {id: the campaign's terms}}. A damaged file is an error and is left exactly as it is: it may be
@@ -827,8 +832,8 @@ def load_ledger(path=None):
     return data
 
 
-def save_ledger(path, data):
-    """Write the ledger under a lock file. When another session (a second agent, another campaign's
+def save_ledger(path, data, what="the ledger"):
+    """Write the ledger (or another shared file, such as permissions.json) under a lock file. When another session (a second agent, another campaign's
     script) wrote it after this one read it, nothing is written: run the command again, it reads the
     new ledger first. That way no post or submission is ever lost."""
     import time
@@ -849,10 +854,10 @@ def save_ledger(path, data):
                 pass
             time.sleep(0.1)
     else:
-        die(f"the ledger ({rel(path)}) is being written by another session. Wait a moment and run this again")
+        die(f"{what} ({rel(path)}) is being written by another session. Wait a moment and run this again")
     try:
         if path in _LOADED and _file_fp(path) != _LOADED[path]:
-            die(f"the ledger ({rel(path)}) changed while this ran (another session wrote to it). Nothing was written; "
+            die(f"{what} ({rel(path)}) changed while this ran (another session wrote to it). Nothing was written; "
                 "run the same command again")
         write_json(path, data)
         _LOADED[path] = _file_fp(path)

@@ -779,7 +779,7 @@ def entry_for(r, camp, post_id, sid, now, zone=None):
             "sha256": r["sha256"], "source_file": src.get("file"), "source_sha256": src.get("sha256"),
             "ranges": [list(x) for x in (src.get("ranges") or [])], "hook": r.get("hook"), "caption": r["text"],
             "submit_within": int(camp["submit_within_minutes"]), "recorded": iso(now), "url": None, "published_at": None,
-            "timezone": zone}
+            "timezone": zone, "creator": r.get("creator")}
 
 
 def evidence_dirs(job_dir, posts):
