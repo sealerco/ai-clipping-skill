@@ -278,6 +278,23 @@ reply to send. Show it to the user; the user deletes each post in the app, then
 `permissions.py --removed <link>` for each. Never argue with the request, repost, or re-edit a
 removed clip (`references/permissions.md`).
 
+## Finding new footage from creators
+
+`discover.py` finds new VODs of the creators the user clips instead of the user bringing a file
+(`references/discovery.md`). The creators file (`~/.ai-clipping/creators.json`) lists each one by
+platform and channel. A creator is polled only with a valid grant: a `permission` block there, or a
+grant in permissions.json under the same id (credit-only included). A takedown blocks them for good.
+
+1. `python3 <skill>/scripts/discover.py --check`: who can be polled; fix or ask about the rest.
+2. `python3 <skill>/scripts/discover.py --poll`: new Twitch past broadcasts (needs
+   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`) and YouTube videos into the queue. A broadcast
+   still live or just ended waits.
+3. `python3 <skill>/scripts/discover.py --take <item> --into <campaign folder> --download`: checks
+   the permission again, saves the VOD there with yt-dlp and adds it to that campaign's
+   `footage.files`, `footage.dates` and `footage.sources`. Then go on from Step 3.
+
+When a creator withdraws, set `permission.revoked` or record a takedown: their queued VODs are blocked.
+
 ## Without WoopSocial
 
 Everything except posting works: the checklist, the clips, the checks, the plan page, a by-hand
@@ -322,8 +339,9 @@ as JSON) and the earnings.
 - `scripts/permissions.py`: creator permission records (`--add`, `--list`, `--check`) and
   takedowns (`--takedown`, `--removed`).
 - `scripts/upload_parts.py`: uploads a clip to a WoopSocial upload session.
+- `scripts/discover.py`: new VODs from creators with permission on file, queued for the pipeline.
 - `scripts/cliplib.py`: shared helpers and platform limits.
 - `references/`: campaign-file.md, job-file.md, clip-rubric.md, disclosure.md, platforms.md,
-  ledger-and-proof.md, permissions.md, woopsocial.md, bounty-request.md.
+  ledger-and-proof.md, permissions.md, woopsocial.md, bounty-request.md, discovery.md.
 - `examples/orbit-campaign/`: a made-up campaign on NASA footage with every file the skill makes.
 - `examples/bounty-request/`: a made-up creator request and a made-up Content Rewards export.
