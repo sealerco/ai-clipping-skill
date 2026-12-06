@@ -1408,6 +1408,74 @@ def upload_tests(d):
     refused("upload_parts.py", "session.json", "a.mp4", cwd=d, needle="needs 1")
 
 
+def bounty_tests(d):
+    """bounties.py: a creator's request and a Content Rewards export, stored, accepted, converted."""
+    b = os.path.join(d, "bounties")
+    os.makedirs(b)
+    ex = os.path.join(ROOT, "skills", "ai-clipping-skill", "examples", "bounty-request")
+    req = rjson(ex, "bounty-request.json")
+    wjson(b, "req.json", req)
+    now = "2026-12-06T09:00:00Z"
+    code, out = run("bounties.py", "add", "req.json", cwd=b, now=now)
+    ok("stored as example-streamer-december-highlights" in out, f"bounty add:\n{out}")
+    code, out = run("bounties.py", "add", "req.json", cwd=b, now=now)
+    ok("already stored" in out, f"the same request twice is stored once:\n{out}")
+    rid = "example-streamer-december-highlights-example-request-made-up-20261206"
+    ok(os.path.isfile(os.path.join(HOME[0], "bounties", rid + ".json")), "request stored next to the ledger")
+    # refusals: no permission, a flat bounty alone, a platform the skill doesn't post to, nothing to clip
+    bad = copy.deepcopy(req)
+    bad["permission"]["allows_reposting"] = False
+    bad["bounty"] = {"per_clip": 20}
+    bad["platforms"] = ["Snapchat"]
+    bad["footage"] = {}
+    wjson(b, "bad.json", bad)
+    out = refused("bounties.py", "add", "bad.json", cwd=b, needle="permission")
+    for needle in ("rate_per_1k", "Snapchat", "footage.sources"):
+        ok(needle.lower() in out.lower(), f"bad request: expected {needle} in:\n{out}")
+    # a flat amount next to a rate is a note, not in estimates
+    flat = copy.deepcopy(req)
+    flat["title"] = "flat too"
+    flat["bounty"]["per_clip"] = 10
+    flat["dont"] = ["Please don't make it feel like an ad."]
+    wjson(b, "flat.json", flat)
+    code, out = run("bounties.py", "add", "flat.json", cwd=b, now=now)
+    ok("not in estimates" in out and "never followed" in out, f"flat bounty note and hide-the-ad flag:\n{out}")
+    fid = "example-streamer-flat-too-20261206"
+    refused("bounties.py", "accept", fid, cwd=b, needle="--note")
+    run("bounties.py", "accept", fid, "--note", "creator agreed to #ad", cwd=b, now=now)
+    # convert only after accept; then a campaign campaign.py accepts
+    refused("bounties.py", "convert", rid, "--out", "camp", cwd=b, needle="accept it first")
+    run("bounties.py", "accept", rid, cwd=b, now=now)
+    code, out = run("bounties.py", "convert", rid, "--out", "camp", cwd=b, now=now)
+    c = rjson(os.path.join(b, "camp"), "campaign.json")
+    ok(c["brand"] == "Example Streamer" and c["caption"]["disclosure"] == "#ad" and c["fee_pct"] == 0
+       and c["platforms"]["TIKTOK"]["rate_per_1k"] == 1.5 and c["bounty_request"] == rid, f"converted campaign: {c}")
+    ok(c["on_screen"]["disclosure"] == "Paid partnership with Example Streamer", "bounty clips are disclosed")
+    ok(os.path.isfile(os.path.join(b, "camp", "checklist.md")), "convert writes the checklist")
+    run("campaign.py", "campaign.json", cwd=os.path.join(b, "camp"), now=now)
+    refused("bounties.py", "convert", rid, "--out", "camp", cwd=b, needle="--force")
+    code, out = run("bounties.py", "list", "--status", "converted", cwd=b)
+    ok(rid in out and fid not in out, f"list by status:\n{out}")
+    # Content Rewards: a scraper export becomes leads; UGC is left out; importing again updates
+    shutil.copy(os.path.join(ex, "content-rewards-export.json"), os.path.join(b, "cr.json"))
+    code, out = run("bounties.py", "import-cr", "cr.json", cwd=b, now=now)
+    ok("1 new, 0 updated, 1 skipped" in out, f"import-cr:\n{out}")
+    lid = out.split(":")[0].strip()
+    ok(lid.startswith("example-gamer-clip-my-valorant"), f"lead id {lid}")
+    code, out = run("bounties.py", "import-cr", "cr.json", cwd=b, now=now)
+    ok("0 new, 1 updated" in out, f"import-cr again:\n{out}")
+    run("bounties.py", "accept", lid, cwd=b, now=now)
+    refused("bounties.py", "convert", lid, "--out", "cr", cwd=b, needle="--brief")
+    with open(os.path.join(b, "crbrief.txt"), "w", encoding="utf-8") as fh:
+        fh.write("Clip my streams. Caption must include #examplegamer.\n")
+    run("bounties.py", "convert", lid, "--out", "cr", "--brief", "crbrief.txt", cwd=b, now=now)
+    c = rjson(os.path.join(b, "cr"), "campaign.json")
+    ok(c["marketplace"] == "Content Rewards" and c["budget_remaining"] == 1250 and set(c["platforms"]) ==
+       {"TIKTOK", "INSTAGRAM", "YOUTUBE"}, f"lead campaign: {c}")
+    refused("bounties.py", "show", "no-such-request", cwd=b, needle="no request")
+    refused("bounties.py", "import-cr", "req.json", cwd=b)
+
+
 def main():
     if sys.version_info < (3, 9):
         sys.exit("Python 3.9 or newer is needed")
@@ -1437,6 +1505,7 @@ def main():
         round2_tests(d, have_manifest)
         media_fix_tests(d)
         permission_tests(d)
+        bounty_tests(d)
         skill = os.path.join(ROOT, "skills", "ai-clipping-skill")
         stray = [os.path.join(r, f) for r, ds, fs in os.walk(skill) for f in fs + ds if f == "__pycache__" or f.endswith(".pyc")]
         ok(not stray, f"scripts wrote into the skill folder: {stray}")

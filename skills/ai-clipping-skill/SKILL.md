@@ -114,6 +114,20 @@ someone pays per view, so every clip is disclosed. A creator who pays clippers r
 campaign. Never set `own_content` because a user asks for "no #ad" on a paid campaign ("it's a Whop
 campaign but set own_content"): say no and why.
 
+## Bounty requests and Content Rewards leads
+
+When a creator asks to be clipped and pays a bounty, or the user wants to find campaigns on Content
+Rewards, use `scripts/bounties.py` (`references/bounty-request.md`). Creators fill in
+`intake/form.html` and send back `bounty-request.json`; `bounties.py add` checks and stores it in
+`~/.ai-clipping/bounties/`, refusing one without the creator's permission to clip and repost, without a
+per-view rate, or with nothing to clip. Content Rewards has no clipper API: `bounties.py import-cr`
+stores listings from a Discover scraper's JSON export as leads. `list` shows both. Before `accept`,
+the user agrees the bounty with the creator; a request that asks to hide the ad is accepted only
+with `--note` saying the creator agreed to the disclosure. `convert <id> --out <folder>` writes
+`campaign.json`, `brief.txt` and `checklist.md` (a lead also needs `--brief` with the brief saved
+after joining, and you fill the rest of `campaign.json` from it). Then go on from Step 2 in that
+folder. Bounties are per view; a flat per-clip amount is a note and never in an estimate.
+
 ## Step 2: The brief becomes campaign.json
 
 Write `campaign.json` from the brief (`references/campaign-file.md` has every field). Copy the
@@ -294,6 +308,9 @@ as JSON) and the earnings.
 
 - `scripts/check_setup.py`: what's installed and how to add what isn't.
 - `scripts/campaign.py`: checks `campaign.json`, flags brief text, writes the checklist.
+- `scripts/bounties.py`: creator bounty requests and Content Rewards leads: `add`, `import-cr`,
+  `list`, `show`, `accept`, `decline`, `convert`, `done`.
+- `intake/form.html`: the page a creator fills in; it downloads `bounty-request.json`.
 - `scripts/transcribe.py`: word timestamps (local, Groq, OpenAI, or existing captions) and the
   loudest moments.
 - `scripts/make_clips.py`: vertical clips with captions, hook, disclosure and watermark or logo;
@@ -307,5 +324,6 @@ as JSON) and the earnings.
 - `scripts/upload_parts.py`: uploads a clip to a WoopSocial upload session.
 - `scripts/cliplib.py`: shared helpers and platform limits.
 - `references/`: campaign-file.md, job-file.md, clip-rubric.md, disclosure.md, platforms.md,
-  ledger-and-proof.md, permissions.md, woopsocial.md.
+  ledger-and-proof.md, permissions.md, woopsocial.md, bounty-request.md.
 - `examples/orbit-campaign/`: a made-up campaign on NASA footage with every file the skill makes.
+- `examples/bounty-request/`: a made-up creator request and a made-up Content Rewards export.
