@@ -30,6 +30,7 @@ that must not appear) or is told to the user as a manual step.
 | `brief_date` | when the brief was read; briefs change | `"2026-11-15"` |
 | `currency` | payout currency | `"USD"` |
 | `own_content` | `true` only for your own content on your own accounts, with nobody paying per view: no paid disclosure. Refused when the campaign has a `marketplace`, a `brand`, a rate above 0, a payout rule (`min_payout`, `cap_per_clip`, `min_views`), a budget or a `fee_pct`, or a brief that talks about hiding the ad | (leave out) |
+| `ad_revenue` | `true` for credited clips of other creators on your own accounts that earn only the platform's own ad revenue (nobody pays per view): no paid disclosure, no brand. `footage.creator` and its permission record are still required, so every caption carries the creator's credit and link. Refused with `own_content` or any paid field (`marketplace`, `brand`, a rate above 0, a payout rule, a budget, a fee) | (leave out) |
 | `promotes_own_business` | with `own_content`, required: do the clips promote the user's own product, service or business? Only `true` sends TikTok's "Your brand" label; your own show or stream gets none | `false` |
 | `platforms` | each platform the campaign pays for, with its rate per 1,000 views; `min_payout`, `cap_per_clip` and `min_views` here override the campaign-wide ones for that platform | `{"TIKTOK": {"rate_per_1k": 1.0, "min_payout": 10}, "INSTAGRAM": {"rate_per_1k": 0.8}}` |
 | `min_payout` | per clip: below this, nothing is paid | `5` |

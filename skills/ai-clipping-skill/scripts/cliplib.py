@@ -943,3 +943,9 @@ def post_items(data, depth=0):
                 if isinstance(v, (list, dict)):
                     found += post_items(v, depth + 1)
     return found
+
+
+def unpaid(c):
+    """Nobody pays per view, so no paid disclosure: own_content (your own content on your own accounts) or
+    ad_revenue (credited clips of other creators on your own accounts, earning only the platform's own ads)."""
+    return isinstance(c, dict) and (c.get("own_content") is True or c.get("ad_revenue") is True)

@@ -1284,6 +1284,33 @@ def permission_tests(d):
         p["caption"] = caption("@somestreamer twitch.tv/somestreamer")
     wjson(f, "clipjob.json", j)
     run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    # ad_revenue: credited clips on your own accounts, nobody paying per view: no paid disclosure, rights still checked
+    adc = campaign(footage={"allowed": "their streams", "files": ["source.mp4"], "sources": [], "creator": "some-streamer"},
+                   ad_revenue=True, caption={"disclosure": None, "hashtags": [], "mentions": ["@somestreamer"],
+                                             "links": ["https://twitch.tv/somestreamer"]})
+    for k in ("brand", "marketplace", "min_payout", "cap_per_clip", "budget_total", "on_screen", "audience",
+              "engagement_min", "bio"):
+        adc.pop(k, None)
+    adc["fee_pct"] = 0
+    adc["platforms"] = {p: {"rate_per_1k": 0} for p in adc["platforms"]}
+    wjson(f, "campaign.json", adc)
+    code, out = run("campaign.py", "campaign.json", cwd=f, now=T0)
+    ok("ad revenue only" in out and "Payout" not in out and "Submitting" not in out, f"ad_revenue checklist:\n{out}")
+    for p in j["posts"]:
+        p["caption"] = "Clip from @somestreamer, full stream twitch.tv/somestreamer"
+        p["on_screen"] = {}
+    wjson(f, "clipjob.json", j)
+    code, out = run("check_clips.py", "clipjob.json", cwd=f, now=T0)
+    ok(code == 0 and "#ad" not in out, f"ad_revenue posts need no #ad:\n{out}")
+    for p in j["posts"]:
+        p["caption"] = "Clip of the day"
+    wjson(f, "clipjob.json", j)
+    refused("check_clips.py", "clipjob.json", cwd=f, now=T0, needle="@somestreamer in the caption")
+    wjson(f, "campaign.json", dict(adc, marketplace="Whop"))
+    refused("campaign.py", "campaign.json", cwd=f, now=T0, needle="ad_revenue")
+    wjson(f, "campaign.json", dict(adc, own_content=True, promotes_own_business=False))
+    refused("campaign.py", "campaign.json", cwd=f, now=T0, needle="use one")
+    camp()
     wjson(f, "clipjob.json", good)
     # a damaged file is left alone
     with open(PERMS[0], "w", encoding="utf-8") as fh:

@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import campaign as campaign_mod  # noqa: E402
 import permissions as perm_mod  # noqa: E402
-from cliplib import (place_name, ENGAGEMENT_BAIT, ENGAGEMENT_SOFT, LIMITS, PLATFORMS, TIKTOK_PRIVACY, clean_ranges,  # noqa: E402
+from cliplib import (place_name, unpaid, ENGAGEMENT_BAIT, ENGAGEMENT_SOFT, LIMITS, PLATFORMS, TIKTOK_PRIVACY, clean_ranges,  # noqa: E402
                      die, file_issues, find_phrases, guard, hashtags, hide_ad_hits, is_num, ledger_path, links,
                      load_ledger, load_saved_accounts, account_key, mentions, money, norm_link, now_utc, overlap_share, parse_time,
                      placeholder_id, probe, read_json, rel, sha256, stamp, text_length, valid_id)
@@ -87,7 +87,7 @@ def same_name(a, b):
 def check_account(acc, n, camp, ck):
     where = f"account {acc.get('name') or n}"
     p = acc.get("platform")
-    own = camp.get("own_content") is True
+    own = unpaid(camp)
     if not own:
         mk = camp.get("marketplace") or "the marketplace"
         ver = acc.get("marketplace_verified")
@@ -242,7 +242,7 @@ def check_job(job_path, ledger_file=None):
     cfull = os.path.join(job_dir, cpath)
     info = campaign_mod.load(cfull)
     camp = info["campaign"] if isinstance(info["campaign"], dict) else {}
-    own = camp.get("own_content") is True
+    own = unpaid(camp)
     for lv, f, m in info["issues"]:
         ck.add(lv, "campaign", f"{f}: {m}")
     accounts = job.get("accounts")
@@ -281,7 +281,7 @@ def check_job(job_path, ledger_file=None):
     want_sd = (camp.get("on_screen") or {}).get("disclosure") if isinstance(camp.get("on_screen"), dict) else None
     links_where = camp.get("links_where") or "caption"
     now = now_utc()
-    rights_reg = perm_mod.load_permissions() if not own else None
+    rights_reg = perm_mod.load_permissions() if camp.get("own_content") is not True else None
     ai_default = job.get("ai_generated")
     rows, ids = [], set()
     for n, p in enumerate(posts, 1):

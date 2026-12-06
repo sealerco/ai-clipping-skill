@@ -295,6 +295,16 @@ grant in permissions.json under the same id (credit-only included). A takedown b
 
 When a creator withdraws, set `permission.revoked` or record a takedown: their queued VODs are blocked.
 
+## Ad-revenue clipping (your own pages, nobody paying per view)
+
+For clips of other creators posted on the user's own accounts to earn the platforms' own ad revenue,
+write a campaign with `"ad_revenue": true`, no `brand` or `marketplace`, rates of 0 and
+`caption.disclosure` null (`references/campaign-file.md`). Record each creator first, usually
+`permissions.py --add <id> --basis credit-only --credit @handle --link <channel>`, and name them in
+`footage.creator`. Put the handle in `caption.mentions` and the channel in `caption.links`: every
+caption then has to credit and link them, and a post without both is blocked. The by-hand pages hold
+the finished file and the paste-ready caption for each account.
+
 ## Without WoopSocial
 
 Everything except posting works: the checklist, the clips, the checks, the plan page, a by-hand
