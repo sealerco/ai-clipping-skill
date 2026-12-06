@@ -1452,6 +1452,10 @@ def bounty_tests(d):
        and c["platforms"]["TIKTOK"]["rate_per_1k"] == 1.5 and c["bounty_request"] == rid, f"converted campaign: {c}")
     ok(c["on_screen"]["disclosure"] == "Paid partnership with Example Streamer", "bounty clips are disclosed")
     ok(os.path.isfile(os.path.join(b, "camp", "checklist.md")), "convert writes the checklist")
+    reg = json.load(open(PERMS[0] or os.path.join(HOME[0], "permissions.json"), encoding="utf-8"))
+    g = reg["creators"][c["footage"]["creator"]]["grants"][-1]
+    ok(g["basis"] == "campaign" and g["proof"]["request"] == rid and g["scope"]["credit"] == "@examplestreamer",
+       f"the request is recorded as the creator's permission: {g}")
     run("campaign.py", "campaign.json", cwd=os.path.join(b, "camp"), now=now)
     refused("bounties.py", "convert", rid, "--out", "camp", cwd=b, needle="--force")
     code, out = run("bounties.py", "list", "--status", "converted", cwd=b)

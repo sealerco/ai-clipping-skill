@@ -565,6 +565,49 @@ def brief_text(rec):
     return "\n".join(lines) + "\n"
 
 
+def record_grant(x, camp):
+    """The creator's own request is their yes: record it in permissions.json as a `campaign` grant (proof: the
+    stored request and its fingerprint) and return the creator id that campaign.json names under footage."""
+    import permissions as pm
+    r = x["request"]
+    cr = r["creator"]
+    cid = slug(cr["name"])[:80].strip("-") or slug(x["id"])[:80].strip("-")
+    path = pm.permissions_path()
+    reg = pm.load_permissions(path)
+    rec = reg["creators"].get(cid)
+    b = pm.blocked(rec)
+    if b:
+        die(f"{cr['name']} ({cid}) is blocked for good since a takedown on {str(b.get('at'))[:10]}: their material is "
+            "never clipped again, even on their own request. Decline the request")
+    if rec and any(isinstance(g, dict) and (g.get("proof") or {}).get("request") == x["id"] for g in rec.get("grants", [])):
+        return cid
+    perm = r.get("permission") or {}
+    when = perm.get("date") if pm._day(perm.get("date")) else str(x.get("received_at") or iso(now_utc()))[:10]
+    mention = (camp["caption"]["mentions"] or [None])[0]
+    rpath = os.path.join(requests_dir(), x["id"] + ".json")
+    grant = {"basis": "campaign",
+             "granted_by": {"name": " ".join(str(perm.get("name") or cr["name"]).split()), "role": "creator",
+                            "contact": cr.get("contact")},
+             "granted_at": when, "expires": None,
+             "scope": {"platforms": list(camp["platforms"]), "monetize": True,
+                       "sources": [s for s in camp["footage"]["sources"] if pm._link(s)],
+                       "credit": mention if mention and mentions(mention) == [mention] else None, "link": None},
+             "proof": {"request": x["id"], "file": rpath, "sha256": pm.sha256(rpath)},
+             "note": "their own bounty request (bounties.py)", "recorded_at": iso(now_utc())}
+    probs = pm.grant_problems(grant)
+    if probs:
+        die(f"{x['id']} can't be recorded as {cr['name']}'s permission: missing " + "; ".join(probs))
+    rec = reg["creators"].setdefault(cid, {"name": cr["name"], "handles": {}, "grants": [], "takedowns": []})
+    for k, v in (cr.get("handles") or {}).items():
+        rec.setdefault("handles", {})[plat(k) or str(k).strip().upper()] = v
+    rec.setdefault("grants", [])
+    grant["id"] = f"g{len(rec['grants']) + 1}"
+    rec["grants"].append(grant)
+    pm.save_ledger(path, reg, pm.WHAT)
+    print(f"recorded: {cr['name']} ({cid}) grant {grant['id']}, their own bounty request -> {rel(path)}")
+    return cid
+
+
 def cmd_convert(a):
     x = get(a.id)
     if x.get("status") not in ("accepted", "converted"):
@@ -585,6 +628,7 @@ def cmd_convert(a):
             die(f"{rel(cpath)} was already written for {x['id']}. Add --force to write it again from the request "
                 "(your edits to it are replaced)")
     camp = to_campaign(x, now_utc().strftime("%Y-%m-%d"))
+    camp["footage"]["creator"] = record_grant(x, camp)
     write_json(cpath, camp)
     write_text(os.path.join(out, "brief.txt"), brief_text(x))
     wm = camp["on_screen"]["watermark"]
